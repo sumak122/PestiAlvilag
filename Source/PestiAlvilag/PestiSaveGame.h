@@ -78,6 +78,13 @@ public:
 	UPROPERTY()
 	int32 BestMedal = 0;
 
+	/** Horse betting: money won less money staked, and the biggest single payout (fillér). */
+	UPROPERTY()
+	int32 BetBalance = 0;
+
+	UPROPERTY()
+	int32 BestBetWin = 0;
+
 	/** Laci's night races won (bits, ANightRaces order). */
 	UPROPERTY()
 	int32 RacesWon = 0;

@@ -131,6 +131,15 @@ public:
 		BestMedal = FMath::Max(BestMedal, Medal);
 	}
 
+	/** Horse betting at the trotting track (ATrotRaces): money won less money staked, and the biggest single payout (fillér). */
+	int32 GetBetBalance() const { return BetBalance; }
+	int32 GetBestBetWin() const { return BestBetWin; }
+	void NoteBet(int32 Staked, int32 Paid, int32 BestTicket)
+	{
+		BetBalance += Paid - Staked;
+		BestBetWin = FMath::Max(BestBetWin, BestTicket);
+	}
+
 	/** Laci's night races won (bits, ANightRaces order). */
 	bool HasWonRace(int32 Index) const { return Index >= 0 && Index < 31 && (RacesWon & (1 << Index)) != 0; }
 	void MarkRaceWon(int32 Index)
@@ -315,6 +324,8 @@ private:
 	int32 CartRuns = 0;
 	int32 BestRoundTenths = 0;
 	int32 BestMedal = 0;
+	int32 BetBalance = 0;
+	int32 BestBetWin = 0;
 	int32 RacesWon = 0;
 	FGarageCar GarageCar;
 	bool bHasSuit = false;

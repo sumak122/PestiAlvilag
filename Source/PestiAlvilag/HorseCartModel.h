@@ -194,7 +194,7 @@ namespace HorseCartModel
 		}
 	}
 
-	inline void BuildLeg(FHorse& Out, int32 Upper, const FCoatColors& C)
+	inline void BuildLeg(FHorse& Out, int32 Upper, const FCoatColors& C, bool bLight = false)
 	{
 		using namespace PersonKit;
 		const double Side = SideOf(Upper);
@@ -236,19 +236,31 @@ namespace HorseCartModel
 			{ FVector(HoofX - 1.0, Y, 24.0), FVector(6.0, 0.0, 0.0), FVector(0.0, 5.5, 0.0) },
 		}, 8, false, false);
 		Blob(L, C.Points, FVector(HoofX - 1.0, Y, 20.0), FVector(8.0, 7.5, 7.0), 8, 5);
-		// Feathering: long pale hair round the fetlock, falling over the hoof.
-		Loft(L, Feather(), {
-			{ FVector(HoofX - 2.0, Y, 26.0), FVector(8.0, 0.0, 0.0), FVector(0.0, 7.5, 0.0) },
-			{ FVector(HoofX - 1.0, Y, 14.0), FVector(9.5, 0.0, 0.0), FVector(0.0, 9.0, 0.0) },
-			{ FVector(HoofX, Y, 6.0), FVector(10.5, 0.0, 0.0), FVector(0.0, 10.0, 0.0) },
-		}, 10, false, false);
+		// Feathering: long pale hair round the fetlock, falling over the hoof (a light horse has none).
+		if (!bLight)
+		{
+			Loft(L, Feather(), {
+				{ FVector(HoofX - 2.0, Y, 26.0), FVector(8.0, 0.0, 0.0), FVector(0.0, 7.5, 0.0) },
+				{ FVector(HoofX - 1.0, Y, 14.0), FVector(9.5, 0.0, 0.0), FVector(0.0, 9.0, 0.0) },
+				{ FVector(HoofX, Y, 6.0), FVector(10.5, 0.0, 0.0), FVector(0.0, 10.0, 0.0) },
+			}, 10, false, false);
+		}
+		else
+		{
+			// A clean pastern down to the hoof.
+			Loft(L, C.Points, {
+				{ FVector(HoofX - 1.0, Y, 24.0), FVector(6.0, 0.0, 0.0), FVector(0.0, 5.5, 0.0) },
+				{ FVector(HoofX + 1.0, Y, 6.0), FVector(7.5, 0.0, 0.0), FVector(0.0, 7.0, 0.0) },
+			}, 8, false, false);
+		}
 		Loft(L, Hoof(), {
 			{ FVector(HoofX + 1.0, Y, 7.0), FVector(9.5, 0.0, 0.0), FVector(0.0, 9.0, 0.0) },
 			{ FVector(HoofX + 2.0, Y, 0.0), FVector(11.0, 0.0, 0.0), FVector(0.0, 10.0, 0.0) },
 		}, 10, false, true);
 	}
 
-	inline void BuildHorse(FHorse& Out, ECoat Coat, bool bBlaze = true)
+	/** bLight: a racing horse's build: no cart harness, collar or feathering (TrotterModel slims it and dresses it). */
+	inline void BuildHorse(FHorse& Out, ECoat Coat, bool bBlaze = true, bool bLight = false)
 	{
 		using namespace PersonKit;
 		const FCoatColors C = CoatColors(Coat);
@@ -280,35 +292,38 @@ namespace HorseCartModel
 		// The chest between the front legs.
 		Blob(B, C.Hide, FVector(72.0, 0.0, 116.0), FVector(15.0, 24.0, 22.0), 10, 6);
 
-		// Harness: the saddle pad with the shaft loops and the belly band.
-		Block(B, Leather(), FVector(18.0, 0.0, 168.0), FVector(15.0, 20.0, 2.0));
-		Hoop(B, Leather(), FVector(18.0, 0.0, 129.0), FVector(0.0, 41.0, 0.0), FVector(0.0, 0.0, 40.0), 1.8, 18);
-		for (const double Side : { -1.0, 1.0 })
+		if (!bLight)
 		{
-			Block(B, Leather(), FVector(18.0, 39.5 * Side, 154.0), FVector(10.0, 1.5, 10.0));
-			Hoop(B, Iron(), FVector(18.0, 43.0 * Side, 124.0), FVector(6.0, 0.0, 0.0), FVector(0.0, 0.0, 6.0), 1.3, 10);
-			// Breeching round the quarters, held up by a strap over the croup.
-			Rod(B, Leather(), FVector(-58.0, 37.5 * Side, 115.0), FVector(-92.0, 20.0 * Side, 115.0), 2.0);
-			Rod(B, Leather(), FVector(-58.0, 37.5 * Side, 115.0), FVector(-56.0, 29.0 * Side, 157.0), 1.5);
-			Rod(B, Leather(), FVector(-58.0, 37.5 * Side, 115.0), FVector(18.0, 41.0 * Side, 124.0), 1.5);
-		}
-		Hoop(B, Leather(), FVector(-93.0, 0.0, 115.0), FVector(0.0, 20.0, 0.0), FVector(-6.0, 0.0, 0.0), 2.0, 8, 0.0, PI);
-		Rod(B, Leather(), FVector(-56.0, -29.0, 157.0), FVector(-56.0, 29.0, 157.0), 1.5);
-		Rod(B, Leather(), FVector(-56.0, 0.0, 165.0), FVector(18.0, 0.0, 170.0), 1.7);
+			// Harness: the saddle pad with the shaft loops and the belly band.
+			Block(B, Leather(), FVector(18.0, 0.0, 168.0), FVector(15.0, 20.0, 2.0));
+			Hoop(B, Leather(), FVector(18.0, 0.0, 129.0), FVector(0.0, 41.0, 0.0), FVector(0.0, 0.0, 40.0), 1.8, 18);
+			for (const double Side : { -1.0, 1.0 })
+			{
+				Block(B, Leather(), FVector(18.0, 39.5 * Side, 154.0), FVector(10.0, 1.5, 10.0));
+				Hoop(B, Iron(), FVector(18.0, 43.0 * Side, 124.0), FVector(6.0, 0.0, 0.0), FVector(0.0, 0.0, 6.0), 1.3, 10);
+				// Breeching round the quarters, held up by a strap over the croup.
+				Rod(B, Leather(), FVector(-58.0, 37.5 * Side, 115.0), FVector(-92.0, 20.0 * Side, 115.0), 2.0);
+				Rod(B, Leather(), FVector(-58.0, 37.5 * Side, 115.0), FVector(-56.0, 29.0 * Side, 157.0), 1.5);
+				Rod(B, Leather(), FVector(-58.0, 37.5 * Side, 115.0), FVector(18.0, 41.0 * Side, 124.0), 1.5);
+			}
+			Hoop(B, Leather(), FVector(-93.0, 0.0, 115.0), FVector(0.0, 20.0, 0.0), FVector(-6.0, 0.0, 0.0), 2.0, 8, 0.0, PI);
+			Rod(B, Leather(), FVector(-56.0, -29.0, 157.0), FVector(-56.0, 29.0, 157.0), 1.5);
+			Rod(B, Leather(), FVector(-56.0, 0.0, 165.0), FVector(18.0, 0.0, 170.0), 1.7);
 
-		// The collar: a thick padded ring round the base of the neck, the hames along it tipped with brass.
-		const FVector CollarAt = CollarCenter();
-		const FVector CollarU(0.0, 29.0, 0.0);
-		const FVector CollarV = FVector(-0.45, 0.0, 1.0).GetSafeNormal() * 38.0;
-		Hoop(B, CollarPad(), CollarAt, CollarU, CollarV, 7.5, 20);
-		Hoop(B, Leather(), CollarAt + FVector(3.0, 0.0, 0.0), CollarU * 1.12, CollarV * 1.1, 2.8, 20);
-		for (const double Side : { -1.0, 1.0 })
-		{
-			const FVector HameTop = CollarAt + CollarV * 1.1 + CollarU * 0.45 * Side + FVector(2.0, 0.0, 0.0);
-			Rod(B, Brass(), HameTop, HameTop + FVector(-3.0, 1.0 * Side, 11.0), 1.7);
-			Blob(B, Brass(), HameTop + FVector(-3.0, 1.0 * Side, 12.0), FVector(2.4, 2.4, 2.4), 6, 3);
-			// Where the traces hook on, at the side.
-			Blob(B, Brass(), TraceHook(Side), FVector(2.4, 2.4, 2.4), 6, 3);
+			// The collar: a thick padded ring round the base of the neck, the hames along it tipped with brass.
+			const FVector CollarAt = CollarCenter();
+			const FVector CollarU(0.0, 29.0, 0.0);
+			const FVector CollarV = FVector(-0.45, 0.0, 1.0).GetSafeNormal() * 38.0;
+			Hoop(B, CollarPad(), CollarAt, CollarU, CollarV, 7.5, 20);
+			Hoop(B, Leather(), CollarAt + FVector(3.0, 0.0, 0.0), CollarU * 1.12, CollarV * 1.1, 2.8, 20);
+			for (const double Side : { -1.0, 1.0 })
+			{
+				const FVector HameTop = CollarAt + CollarV * 1.1 + CollarU * 0.45 * Side + FVector(2.0, 0.0, 0.0);
+				Rod(B, Brass(), HameTop, HameTop + FVector(-3.0, 1.0 * Side, 11.0), 1.7);
+				Blob(B, Brass(), HameTop + FVector(-3.0, 1.0 * Side, 12.0), FVector(2.4, 2.4, 2.4), 6, 3);
+				// Where the traces hook on, at the side.
+				Blob(B, Brass(), TraceHook(Side), FVector(2.4, 2.4, 2.4), 6, 3);
+			}
 		}
 
 		// The neck, rising from the collar to the poll, and the long head going down to the muzzle.
@@ -374,7 +389,7 @@ namespace HorseCartModel
 
 		for (const int32 Upper : { UpperFrontLeft, UpperFrontRight, UpperBackLeft, UpperBackRight })
 		{
-			BuildLeg(Out, Upper, C);
+			BuildLeg(Out, Upper, C, bLight);
 		}
 	}
 
