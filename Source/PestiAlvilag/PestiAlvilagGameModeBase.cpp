@@ -16,6 +16,7 @@
 #include "GarayYard.h"
 #include "StableYard.h"
 #include "TrotTrack.h"
+#include "TrotRaces.h"
 #include "TrotTrackModel.h"
 #include "StableYardModel.h"
 #include "BoxingYard.h"
@@ -608,6 +609,12 @@ void APestiAlvilagGameModeBase::SpawnLandmarks()
 		const double Z = GroundZ(TrotTrackModel::Middle + FVector2D(0.0, -(TrotTrackModel::Outer + 300.0)));
 		GetWorld()->SpawnActor<ATrotTrack>(ATrotTrack::StaticClass(), FVector(TrotTrackModel::Middle, Z), FRotator::ZeroRotator);
 	}
+	// And its race days: the trotters, the betting windows, the stable lad's tips.
+	if (!TActorIterator<ATrotRaces>(GetWorld()))
+	{
+		const double Z = GroundZ(TrotTrackModel::Middle + FVector2D(0.0, -(TrotTrackModel::Outer + 300.0)));
+		GetWorld()->SpawnActor<ATrotRaces>(ATrotRaces::StaticClass(), FVector(TrotTrackModel::Middle, Z), FRotator::ZeroRotator);
+	}
 
 	// And Laci's motor workshop on Szerdahelyi utca (mission 7), its ground
 	// height taken in the middle of the yard.
@@ -1193,6 +1200,8 @@ void APestiAlvilagGameModeBase::LoadSaveOnce()
 		CartRuns = Save->CartRuns;
 		BestRoundTenths = Save->BestRoundTenths;
 		BestMedal = Save->BestMedal;
+		BetBalance = Save->BetBalance;
+		BestBetWin = Save->BestBetWin;
 		RacesWon = Save->RacesWon;
 		GarageCar.Body = Save->GarageBody;
 		GarageCar.Wheel = Save->GarageWheel;
@@ -1372,6 +1381,8 @@ bool APestiAlvilagGameModeBase::SaveToDisk() const
 	Save->CartRuns = CartRuns;
 	Save->BestRoundTenths = BestRoundTenths;
 	Save->BestMedal = BestMedal;
+	Save->BetBalance = BetBalance;
+	Save->BestBetWin = BestBetWin;
 	Save->RacesWon = RacesWon;
 	Save->GarageBody = GarageCar.Body;
 	Save->GarageWheel = GarageCar.Wheel;
