@@ -406,10 +406,15 @@ namespace PersonKit
 		// The jaw and chin grow stubble or a beard; their colour.
 		const bool bBearded = !W && (O.Beard == EBeard::Stubble || O.Beard == EBeard::Full);
 		const FLinearColor JawColor = !bBearded ? O.Skin : O.Beard == EBeard::Full ? O.Hair : MixColor(O.Skin, O.Hair, 0.45f);
-		auto AddLump = [&Lumps, &B, &HeadAt, Hr](const FLinearColor& Color, const FVector& Center, const FVector& Radius)
+		// The lumps only shape the head (see the skin below); a stubbled or
+		// bearded jaw is drawn over it in its own colour.
+		auto AddLump = [&Lumps, &B, &HeadAt, Hr, bBearded](const FLinearColor& Color, const FVector& Center, const FVector& Radius)
 		{
 			Lumps.Add({ Center, Radius });
-			Blob(B, Color, HeadAt + Center * Hr, Radius * Hr, 12, 6);
+			if (bBearded)
+			{
+				Blob(B, Color, HeadAt + Center * Hr, (Radius + FVector(0.15, 0.15, 0.15)) * Hr, 12, 6);
+			}
 		};
 		// A small rounded lump set on the face, Proud cm out from it (the chin).
 		auto AddBump = [&AddLump, &FaceFrontAt](const FLinearColor& Color, double Y, double Z, const FVector& Radius, double Proud)
@@ -438,6 +443,52 @@ namespace PersonKit
 			AddBump(JawColor, 0.0, -9.8, FVector(2.2, 2.6, 1.8), 0.3);
 			break;
 		}
+		// The skin of the whole head in one smooth piece, wrapped round the
+		// skull, jaw and chin together, so no seams or dark creases show
+		// where the lumps meet: each ring runs from the face's front to the
+		// back of the head and out to the widest lump at that height.
+		{
+			double Bottom = 0.0;
+			for (const FLump& L : Lumps)
+			{
+				Bottom = FMath::Min(Bottom, L.Center.Z - L.Radius.Z);
+			}
+			auto Reach = [&Lumps](double Zc, double& Front, double& Back, double& Half)
+			{
+				Front = -1e9;
+				Back = 1e9;
+				Half = 0.0;
+				for (const FLump& L : Lumps)
+				{
+					const double Dz = (Zc - L.Center.Z) / L.Radius.Z;
+					const double Rest = 1.0 - Dz * Dz;
+					if (Rest > 0.0)
+					{
+						const double Root = FMath::Sqrt(Rest);
+						Front = FMath::Max(Front, L.Center.X + L.Radius.X * Root);
+						Back = FMath::Min(Back, L.Center.X - L.Radius.X * Root);
+						Half = FMath::Max(Half, FMath::Abs(L.Center.Y) + L.Radius.Y * Root);
+					}
+				}
+			};
+			TArray<FRing> Skin;
+			const int32 NumRings = 14;
+			const double Top = 11.5;
+			for (int32 r = 0; r <= NumRings; ++r)
+			{
+				// Spaced by angle so the crown and the chin stay round.
+				const double A = PI * (0.03 + 0.94 * r / NumRings);
+				const double Zc = Bottom + (Top - Bottom) * 0.5 * (1.0 + FMath::Cos(A));
+				double Front, Back, Half;
+				Reach(Zc, Front, Back, Half);
+				if (Front < Back)
+				{
+					continue;
+				}
+				Skin.Add({ HeadAt + FVector((Front + Back) * 0.5, 0.0, Zc) * Hr, FVector((Front - Back) * 0.5 * Hr, 0.0, 0.0), FVector(0.0, Half * Hr, 0.0) });
+			}
+			Loft(B, O.Skin, Skin, 16, true, true);
+		}
 		auto OnFace = [&FaceFrontAt, &HeadAt, Hr](double Y, double Z, double Out)
 		{
 			return HeadAt + FVector(FaceFrontAt(Y, Z) + Out, Y, Z) * Hr;
@@ -460,8 +511,8 @@ namespace PersonKit
 
 			// Eyes: the white, the dark of the eye, and a lid over it.
 			const double Ey = 3.3 * Side;
-			Blob(B, EyeWhite, OnFace(Ey, 2.0, -0.45), FVector(0.8, 1.45, 0.85) * Hr, 8, 3);
-			Blob(B, Pupil, OnFace(3.1 * Side, 1.95, -0.05), FVector(0.55, 0.72, 0.72) * Hr, 6, 3);
+			Blob(B, EyeWhite, OnFace(Ey, 2.0, -0.45), FVector(0.85, 1.6, 1.0) * Hr, 8, 3);
+			Blob(B, Pupil, OnFace(3.1 * Side, 1.95, -0.05), FVector(0.55, 0.8, 0.8) * Hr, 6, 3);
 			Blob(B, O.Skin, OnFace(Ey, 2.85, -0.25), FVector(0.75, 1.7, 0.45) * Hr, 8, 3);
 			if (W)
 			{
@@ -605,20 +656,25 @@ namespace PersonKit
 				Flat(0.5, Z(105.0), (W ? 10.5 : 11.5) * G * G * Thick, (W ? 13.5 : 15.5) * G * G * Thick),
 				Flat(1.5, Z(121.0), 12.5 * G * Wx * Thick, (W ? 15.5 : 18.0) * G * Thick),
 				Flat(1.0, Z(134.0), 11.5 * Wx * Thick, (W ? 16.0 : 19.0) * G * Thick),
-				Flat(0.0, Z(141.0), 9.5 * Wx * Thick, (W ? 14.5 : 18.0) * G * Thick),
-				Flat(0.0, Z(145.0), 7.5 * Thick, (W ? 10.5 : 13.0) * Thick),
-				Flat(0.0, Z(147.5), 6.0 * Thick, (W ? 7.5 : 8.5) * Thick),
+				Flat(0.0, Z(141.0), 10.0 * Wx * Thick, (W ? 15.0 : 18.5) * G * Thick),
+				Flat(0.0, Z(144.5), 8.5 * Wx * Thick, (W ? 12.0 : 15.0) * G * Thick),
+				Flat(0.0, Z(147.5), 6.5 * Thick, (W ? 8.0 : 9.5) * Thick),
 			};
 			Loft(B, TorsoColor, Rings, 14, true, true);
 		}
 		// Neck and head.
-		Loft(B, O.Skin, { Flat(0.5, Z(145.0), 5.5, 5.5), Flat(1.0, Z(152.0), 5.0, 5.0), Flat(1.5, Z(156.0), 4.0, 3.8) }, 8, false, false);
+		// A neck thick enough to carry the head, so it doesn't sit on a stalk.
+		const double Nk = W ? 0.88 : 1.0;
+		Loft(B, O.Skin, { Flat(0.5, Z(145.0), 6.2 * Nk, 6.4 * Nk), Flat(1.0, Z(152.0), 5.6 * Nk, 5.6 * Nk), Flat(1.5, Z(157.0), 5.0 * Nk, 4.8 * Nk) }, 12, false, false);
 		const FVector HeadAt(1.5, 0.0, Z(165.5));
 		const double Hr = W ? 0.93 : 1.0;
-		Blob(B, O.Skin, HeadAt, FVector(10.0, 8.6, 11.5) * Hr, 12, 8);
 		DressFace(O, B, HeadAt, Hr);
-		// Hair: a cap over the top and back, longer at the back for a woman, with a bun.
-		Blob(B, O.Hair, HeadAt + FVector(-1.0, 0.0, 1.0), FVector(10.4, 9.2, 11.2) * Hr, 12, 6, W ? -0.55 : -0.2);
+		// Hair: a cap over the crown, clear of the skull all round so the
+		// hairline is one clean edge above the brow, and the back and sides
+		// down to the nape (longer for a woman), set back so the face and
+		// temples stay bare. A bun on a woman.
+		Blob(B, O.Hair, HeadAt + FVector(-0.3, 0.0, 0.0) * Hr, FVector(10.6, 9.2, 12.0) * Hr, 16, 6, 0.42);
+		Blob(B, O.Hair, HeadAt + FVector(-2.6, 0.0, 0.6) * Hr, FVector(9.6, 9.3, 11.9) * Hr, 16, 8, W ? -0.7 : -0.45);
 		if (W && O.Hat != EHat::Kerchief && O.Hat != EHat::Veil)
 		{
 			Blob(B, O.Hair, HeadAt + FVector(-9.0, 0.0, -2.0), FVector(4.0, 5.0, 4.0), 8, 4);
@@ -839,13 +895,13 @@ namespace PersonKit
 			break;
 		case EHat::Cloche:
 			Loft(B, O.HatColor, {
-				Flat(Crown.X + 0.5, Crown.Z - 6.0, 12.5, 11.0),
-				Flat(Crown.X, Crown.Z - 3.0, 11.5, 10.2),
+				Flat(Crown.X + 0.5, Crown.Z - 3.8, 12.5, 11.0),
+				Flat(Crown.X, Crown.Z - 1.6, 11.5, 10.2),
 				Flat(Crown.X, Crown.Z + 3.0, 10.8, 9.6),
 				Flat(Crown.X - 0.5, Crown.Z + 7.5, 7.5, 6.5),
 				Flat(Crown.X - 0.5, Crown.Z + 9.0, 3.0, 2.5),
 			}, 14, true, true);
-			Loft(B, O.HatBand, { Flat(Crown.X, Crown.Z - 2.5, 11.7, 10.4), Flat(Crown.X, Crown.Z - 0.5, 11.5, 10.2) }, 14, true, true);
+			Loft(B, O.HatBand, { Flat(Crown.X, Crown.Z - 1.2, 11.7, 10.4), Flat(Crown.X, Crown.Z + 0.8, 11.4, 10.2) }, 14, true, true);
 			break;
 		case EHat::Hood:
 		{
@@ -1008,7 +1064,7 @@ namespace PersonKit
 		{
 			if (O.Top == ETop::Overcoat)
 			{
-				Skirt = { FStop{ Z(81.0), 15.4 * G, 18.4 * G, -0.3 }, FStop{ Z(74.0), 15.8 * G, 18.6 * G, -0.5 }, FStop{ Z(50.0), 18.4 * G, 21.2 * G, -1.5 } };
+				Skirt = { FStop{ Z(81.0), 15.4 * G, 18.4 * G, -0.3 }, FStop{ Z(74.0), 16.9 * G, 19.4 * G, -0.5 }, FStop{ Z(50.0), 18.4 * G, 21.2 * G, -1.5 } };
 				if (O.bLong)
 				{
 					// Down to the ankles, a little wider at the hem.
@@ -1018,7 +1074,7 @@ namespace PersonKit
 			}
 			else if (O.Top == ETop::Dress || W)
 			{
-				Skirt = { FStop{ Z(79.0), 15.0 * G, 17.8 * G, -0.3 }, FStop{ Z(72.0), 15.3 * G, 18.0 * G, -0.5 }, FStop{ Z(38.0), 19.0 * G, 21.6 * G, -1.0 } };
+				Skirt = { FStop{ Z(79.0), 15.0 * G, 17.8 * G, -0.3 }, FStop{ Z(72.0), 16.3 * G, 18.9 * G, -0.5 }, FStop{ Z(38.0), 19.0 * G, 21.6 * G, -1.0 } };
 				if (O.bLong)
 				{
 					Skirt.Add(FStop{ Z(12.0), 20.5 * G, 23.0 * G, -1.5 });
@@ -1083,7 +1139,8 @@ namespace PersonKit
 			// The shin, from the knee down.
 			Loft(Shin, LegColor, {
 				Flat(Knee.X, KneeZ, 6.2 * Lg, 6.0 * Lg, Hip.Y),
-				Flat(Hip.X, Z(30.0), 6.3 * Lg, 6.0 * Lg, Hip.Y),
+				Flat(Hip.X - 0.6, Z(38.0), 6.8 * Lg, 6.3 * Lg, Hip.Y),
+				Flat(Hip.X, Z(26.0), 6.0 * Lg, 5.7 * Lg, Hip.Y),
 				Flat(Hip.X - 0.5, Z(10.0), 5.6 * Lg, 5.2 * Lg, Hip.Y),
 			}, 10, true, true);
 			// The shoe (or a boot), lofted from heel to toe.
@@ -1126,7 +1183,7 @@ namespace PersonKit
 			const FVector Elbow(S.X + 1.1, S.Y + 2.7 * Side, S.Z - ElbowDrop * H);
 			F.Pivot = Elbow;
 			// A rounded shoulder, and a sleeve hanging a little out from the body, past the hips.
-			Blob(A, Sleeve, FVector(S.X, S.Y, S.Z), FVector(6.2 * Ag * G, 5.8 * Ag * G, 4.0), 10, 3, 0.0);
+			Blob(A, Sleeve, FVector(S.X, S.Y - 1.2 * Side, S.Z - 1.0), FVector(6.4 * Ag * G, 6.6 * Ag * G, 6.0), 12, 5, -0.2);
 			Loft(A, Sleeve, {
 				Flat(S.X, S.Z, 6.2 * Ag * G, 5.8 * Ag * G, S.Y),
 				Flat(S.X + 0.5, S.Z - 6.0, 5.6 * Ag * G, 5.2 * Ag * G, S.Y + 0.5 * Side),
