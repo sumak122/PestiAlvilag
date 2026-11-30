@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "FaceArt.h"
 
 /**
  * A dress-up kit for the people of 1932 Pest: one smooth, rounded body
@@ -97,6 +98,13 @@ namespace PersonKit
 		 * ground, so set a seated person down by that much.
 		 */
 		bool bSeated = false;
+		/**
+		 * The eyes, brows, lips and lines are painted on the face (FaceArt)
+		 * instead of being small shapes; the head's skin then comes as a
+		 * section of its own with UVs (FSection::bFace). Set by
+		 * PersonModel::Dress where the painted face can be shown.
+		 */
+		bool bPaintedFace = false;
 
 		FLinearColor Skin = FLinearColor(0.72f, 0.50f, 0.38f);
 		FLinearColor Hair = FLinearColor(0.10f, 0.07f, 0.05f);
@@ -179,6 +187,9 @@ namespace PersonKit
 		TArray<FVector> Vertices;
 		TArray<FVector> Normals;
 		TArray<int32> Triangles;
+		/** The skin of a painted face (FOutfit::bPaintedFace): has UVs on FaceArt's picture, and is never shared with other skin. */
+		bool bFace = false;
+		TArray<FVector2D> UVs;
 	};
 
 	struct FPiece
@@ -191,7 +202,7 @@ namespace PersonKit
 		{
 			for (int32 i = 0; i < Sections.Num(); ++i)
 			{
-				if (Sections[i].Color == Color)
+				if (Sections[i].Color == Color && !Sections[i].bFace)
 				{
 					return Sections[i];
 				}
@@ -205,6 +216,8 @@ namespace PersonKit
 	struct FPerson
 	{
 		FPiece Pieces[NumPieces];
+		/** How a painted face looks (FOutfit::bPaintedFace). */
+		FaceArt::FFaceLook Face;
 	};
 
 	/** One cross-section of a lofted shape: its centre and two half-axes. */
@@ -360,7 +373,7 @@ namespace PersonKit
 	 * every feature is set on the face's surface, worked out from the lumps
 	 * the face is made of.
 	 */
-	inline void DressFace(const FOutfit& O, FPiece& B, const FVector& HeadAt, double Hr)
+	inline void DressFace(const FOutfit& O, FPiece& B, const FVector& HeadAt, double Hr, FaceArt::FFaceLook& Look)
 	{
 		const bool W = O.bWoman;
 		// Pick the face from the outfit itself, so one person always looks the same.
@@ -374,6 +387,7 @@ namespace PersonKit
 		const int32 NoseKind = W ? int32((FaceSeed >> 4) % 2u) : int32((FaceSeed >> 4) % 3u);
 		const bool bGrey = O.Hair.R > 0.3f && FMath::Abs(O.Hair.R - O.Hair.B) < 0.06f;
 		const bool bOlder = O.bAged || bGrey;
+		const bool bPainted = O.bPaintedFace;
 
 		const FLinearColor EyeWhite(0.80f, 0.78f, 0.72f);
 		const FLinearColor Pupil(0.03f, 0.03f, 0.03f);
@@ -408,10 +422,10 @@ namespace PersonKit
 		const FLinearColor JawColor = !bBearded ? O.Skin : O.Beard == EBeard::Full ? O.Hair : MixColor(O.Skin, O.Hair, 0.45f);
 		// The lumps only shape the head (see the skin below); a stubbled or
 		// bearded jaw is drawn over it in its own colour.
-		auto AddLump = [&Lumps, &B, &HeadAt, Hr, bBearded](const FLinearColor& Color, const FVector& Center, const FVector& Radius)
+		auto AddLump = [&Lumps, &B, &HeadAt, Hr, bBearded, bPainted](const FLinearColor& Color, const FVector& Center, const FVector& Radius)
 		{
 			Lumps.Add({ Center, Radius });
-			if (bBearded)
+			if (bBearded && !bPainted)
 			{
 				Blob(B, Color, HeadAt + Center * Hr, (Radius + FVector(0.15, 0.15, 0.15)) * Hr, 12, 6);
 			}
@@ -448,16 +462,16 @@ namespace PersonKit
 		// where the lumps meet: each ring runs from the face's front to the
 		// back of the head and out to the widest lump at that height.
 		{
-			double Bottom = 0.0;
+			double ChinBottom = 0.0;
 			for (const FLump& L : Lumps)
 			{
-				Bottom = FMath::Min(Bottom, L.Center.Z - L.Radius.Z);
+				ChinBottom = FMath::Min(ChinBottom, L.Center.Z - L.Radius.Z);
 			}
-			auto Reach = [&Lumps](double Zc, double& Front, double& Back, double& Half)
+			auto Reach = [&Lumps](double Zc, double& ReachFront, double& ReachBack, double& ReachHalf)
 			{
-				Front = -1e9;
-				Back = 1e9;
-				Half = 0.0;
+				ReachFront = -1e9;
+				ReachBack = 1e9;
+				ReachHalf = 0.0;
 				for (const FLump& L : Lumps)
 				{
 					const double Dz = (Zc - L.Center.Z) / L.Radius.Z;
@@ -465,30 +479,88 @@ namespace PersonKit
 					if (Rest > 0.0)
 					{
 						const double Root = FMath::Sqrt(Rest);
-						Front = FMath::Max(Front, L.Center.X + L.Radius.X * Root);
-						Back = FMath::Min(Back, L.Center.X - L.Radius.X * Root);
-						Half = FMath::Max(Half, FMath::Abs(L.Center.Y) + L.Radius.Y * Root);
+						ReachFront = FMath::Max(ReachFront, L.Center.X + L.Radius.X * Root);
+						ReachBack = FMath::Min(ReachBack, L.Center.X - L.Radius.X * Root);
+						ReachHalf = FMath::Max(ReachHalf, FMath::Abs(L.Center.Y) + L.Radius.Y * Root);
 					}
 				}
 			};
-			TArray<FRing> Skin;
+			TArray<FRing> SkinRings;
 			const int32 NumRings = 14;
-			const double Top = 11.5;
+			const double CrownTop = 11.5;
 			for (int32 r = 0; r <= NumRings; ++r)
 			{
 				// Spaced by angle so the crown and the chin stay round.
-				const double A = PI * (0.03 + 0.94 * r / NumRings);
-				const double Zc = Bottom + (Top - Bottom) * 0.5 * (1.0 + FMath::Cos(A));
-				double Front, Back, Half;
-				Reach(Zc, Front, Back, Half);
-				if (Front < Back)
+				const double Turn = PI * (0.03 + 0.94 * r / NumRings);
+				const double Zc = ChinBottom + (CrownTop - ChinBottom) * 0.5 * (1.0 + FMath::Cos(Turn));
+				double ReachFront, ReachBack, ReachHalf;
+				Reach(Zc, ReachFront, ReachBack, ReachHalf);
+				if (ReachFront < ReachBack)
 				{
 					continue;
 				}
-				Skin.Add({ HeadAt + FVector((Front + Back) * 0.5, 0.0, Zc) * Hr, FVector((Front - Back) * 0.5 * Hr, 0.0, 0.0), FVector(0.0, Half * Hr, 0.0) });
+				SkinRings.Add({ HeadAt + FVector((ReachFront + ReachBack) * 0.5, 0.0, Zc) * Hr, FVector((ReachFront - ReachBack) * 0.5 * Hr, 0.0, 0.0), FVector(0.0, ReachHalf * Hr, 0.0) });
 			}
-			Loft(B, O.Skin, Skin, 16, true, true);
+			if (!bPainted)
+			{
+				Loft(B, O.Skin, SkinRings, 16, true, true);
+			}
+			else
+			{
+				// Its own section, with each point's place on the painted picture.
+				FPiece HeadSkin;
+				HeadSkin.Pivot = B.Pivot;
+				Loft(HeadSkin, O.Skin, SkinRings, 16, true, true);
+				// Triangles wholly on the front take the picture; the rest (sides,
+				// back, crown and under the chin) go with the plain skin, so the
+				// paint is never smeared round the head.
+				if (HeadSkin.Sections.Num() > 0)
+				{
+					const FSection& From = HeadSkin.Sections[0];
+					FSection FaceSkin;
+					FaceSkin.Color = O.Skin;
+					FaceSkin.bFace = true;
+					FSection& PlainSkin = B.Section(O.Skin);
+					TArray<int32> FaceIndex, PlainIdx;
+					FaceIndex.Init(-1, From.Vertices.Num());
+					PlainIdx.Init(-1, From.Vertices.Num());
+					auto IsFront = [&From, &B, &HeadAt, Hr](int32 i)
+					{
+						return (From.Vertices[i].X + B.Pivot.X - HeadAt.X) / Hr >= FaceArt::FrontFrom;
+					};
+					for (int32 t = 0; t + 2 < From.Triangles.Num(); t += 3)
+					{
+						const int32 Corners[] = { From.Triangles[t], From.Triangles[t + 1], From.Triangles[t + 2] };
+						const bool bFront = IsFront(Corners[0]) && IsFront(Corners[1]) && IsFront(Corners[2]);
+						FSection& Into = bFront ? FaceSkin : PlainSkin;
+						TArray<int32>& Idx = bFront ? FaceIndex : PlainIdx;
+						for (const int32 c : Corners)
+						{
+							if (Idx[c] < 0)
+							{
+								Idx[c] = Into.Vertices.Add(From.Vertices[c]);
+								Into.Normals.Add(From.Normals[c]);
+								if (bFront)
+								{
+									Into.UVs.Add(FaceArt::UVAt((From.Vertices[c] + B.Pivot - HeadAt) / Hr));
+								}
+							}
+							Into.Triangles.Add(Idx[c]);
+						}
+					}
+					B.Sections.Add(MoveTemp(FaceSkin));
+				}
+			}
 		}
+		Look = FaceArt::FFaceLook();
+		Look.bWoman = W;
+		Look.bOlder = bOlder;
+		Look.Kind = FaceKind;
+		Look.Skin = O.Skin;
+		Look.Brow = BrowColor;
+		Look.Eye = int32((FaceSeed >> 20) % 4u);
+		Look.Stubble = O.Hair;
+		Look.StubbleAmount = W ? 0.f : O.Beard == EBeard::Full ? 0.85f : O.Beard == EBeard::Stubble ? 0.3f : 0.f;
 		auto OnFace = [&FaceFrontAt, &HeadAt, Hr](double Y, double Z, double Out)
 		{
 			return HeadAt + FVector(FaceFrontAt(Y, Z) + Out, Y, Z) * Hr;
@@ -509,6 +581,11 @@ namespace PersonKit
 			Blob(B, Shade, HeadAt + FVector(0.2, 9.15 * Side, 0.4) * Hr, FVector(1.2, 0.5, 2.0) * Hr, 6, 3);
 			Blob(B, O.Skin, HeadAt + FVector(0.6, 8.6 * Side, -2.8) * Hr, FVector(1.1, 0.9, 1.0) * Hr, 6, 3);
 
+			if (bPainted)
+			{
+				// Eyes, brows and lines are on the painted picture.
+				continue;
+			}
 			// Eyes: the white, the dark of the eye, and a lid over it.
 			const double Ey = 3.3 * Side;
 			Blob(B, EyeWhite, OnFace(Ey, 2.0, -0.45), FVector(0.85, 1.6, 1.0) * Hr, 8, 3);
@@ -533,19 +610,19 @@ namespace PersonKit
 		// The nose: a bridge down from between the eyes to a round tip, with
 		// a wing either side and the nostrils under it. Straight, snub or big.
 		{
-			const double NoseOut = NoseKind == 1 ? 1.8 : NoseKind == 2 ? 2.9 : 2.3;
+			const double NoseOut = NoseKind == 1 ? 1.5 : NoseKind == 2 ? 2.4 : 1.9;
 			const double TipZ = NoseKind == 1 ? -1.3 : NoseKind == 2 ? -2.2 : -1.8;
-			const double TipR = (NoseKind == 2 ? 1.45 : 1.25) * (W ? 0.85 : 1.0);
+			const double TipR = (NoseKind == 2 ? 1.2 : 1.05) * (W ? 0.85 : 1.0);
 			const FVector NoseBall = OnFace(0.0, TipZ, NoseOut - 0.6);
 			const FVector NoseTop = OnFace(0.0, 2.6, -0.3);
 			const FVector NoseMid = OnFace(0.0, 0.6 * (2.6 + TipZ), NoseOut * (NoseKind == 2 ? 0.75 : 0.45));
-			Rod(B, O.Skin, NoseTop, NoseMid, 0.95 * Hr, 8);
-			Rod(B, O.Skin, NoseMid, NoseBall, 1.0 * Hr, 8);
-			Blob(B, O.Skin, NoseMid, FVector(1.0, 0.95, 1.0) * Hr, 8, 4);
+			Rod(B, O.Skin, NoseTop, NoseMid, 0.8 * Hr, 8);
+			Rod(B, O.Skin, NoseMid, NoseBall, 0.85 * Hr, 8);
+			Blob(B, O.Skin, NoseMid, FVector(0.85, 0.8, 0.9) * Hr, 8, 4);
 			Blob(B, O.Skin, NoseBall, FVector(TipR, TipR * 1.05, TipR * 0.95) * Hr, 10, 5);
 			for (const double Side : { -1.0, 1.0 })
 			{
-				Blob(B, O.Skin, OnFace(1.2 * Side, TipZ - 0.5, 0.15), FVector(0.8, 0.75, 0.65) * TipR * Hr, 8, 3);
+				Blob(B, O.Skin, OnFace(1.0 * Side, TipZ - 0.45, 0.1), FVector(0.65, 0.6, 0.55) * TipR * Hr, 8, 3);
 				Blob(B, Shade, NoseBall + FVector(-0.4, 0.62 * Side, -0.85 * TipR) * Hr, FVector(0.45, 0.32, 0.25) * Hr, 6, 2);
 			}
 			if (O.bBandaged)
@@ -560,10 +637,13 @@ namespace PersonKit
 			Blob(B, FLinearColor(0.38f, 0.20f, 0.24f), OnFace(-3.3, 0.4, -0.3), FVector(1.1, 1.9, 1.1) * Hr, 6, 3);
 		}
 
-		// The mouth: the upper and lower lip with a dark line between.
-		Blob(B, Lip, OnFace(0.0, -5.7, -0.2), FVector(0.6, 2.2, 0.45) * Hr, 8, 3);
-		Blob(B, Lip, OnFace(0.0, -6.5, -0.25), FVector(0.7, 1.9, 0.6) * Hr, 8, 3);
-		Blob(B, Shade, OnFace(0.0, -6.08, -0.05), FVector(0.3, 2.3, 0.18) * Hr, 8, 2);
+		// The mouth: the upper and lower lip with a dark line between (painted on a painted face).
+		if (!bPainted)
+		{
+			Blob(B, Lip, OnFace(0.0, -5.7, -0.2), FVector(0.6, 2.2, 0.45) * Hr, 8, 3);
+			Blob(B, Lip, OnFace(0.0, -6.5, -0.25), FVector(0.7, 1.9, 0.6) * Hr, 8, 3);
+			Blob(B, Shade, OnFace(0.0, -6.08, -0.05), FVector(0.3, 2.3, 0.18) * Hr, 8, 2);
+		}
 
 		if (W)
 		{
@@ -668,7 +748,7 @@ namespace PersonKit
 		Loft(B, O.Skin, { Flat(0.5, Z(145.0), 6.2 * Nk, 6.4 * Nk), Flat(1.0, Z(152.0), 5.6 * Nk, 5.6 * Nk), Flat(1.5, Z(157.0), 5.0 * Nk, 4.8 * Nk) }, 12, false, false);
 		const FVector HeadAt(1.5, 0.0, Z(165.5));
 		const double Hr = W ? 0.93 : 1.0;
-		DressFace(O, B, HeadAt, Hr);
+		DressFace(O, B, HeadAt, Hr, Out.Face);
 		// Hair: a cap over the crown, clear of the skull all round so the
 		// hairline is one clean edge above the brow, and the back and sides
 		// down to the nape (longer for a woman), set back so the face and

@@ -2,6 +2,7 @@
 
 #include "PersonModel.h"
 
+#include "FaceTexture.h"
 #include "PassersbyModel.h"
 #include "PoliceModel.h"
 
@@ -110,8 +111,11 @@ namespace PersonModel
 			return;
 		}
 
+		// Paint the face where we can: eyes, brows and lips as a picture on the head.
+		FOutfit Dressed = Outfit;
+		Dressed.bPaintedFace = BaseMaterial && FaceTexture::Available();
 		FPerson Person;
-		Build(Outfit, Person);
+		Build(Dressed, Person);
 		// A constable in a fight: the rest of his uniform on the body, the truncheon in his right fist.
 		if (Outfit.bUniform)
 		{
@@ -157,8 +161,13 @@ namespace PersonModel
 			{
 				const FSection& Section = Piece.Sections[s];
 				Mesh->CreateMeshSection_LinearColor(s, Section.Vertices, Section.Triangles, Section.Normals,
-					TArray<FVector2D>(), TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
-				if (BaseMaterial)
+					Section.UVs, TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
+				UMaterialInstanceDynamic* Face = Section.bFace ? FaceTexture::Make(Person.Face, Section.Color, Owner) : nullptr;
+				if (Face)
+				{
+					Mesh->SetMaterial(s, Face);
+				}
+				else if (BaseMaterial)
 				{
 					UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(BaseMaterial, Owner);
 					Paint->SetVectorParameterValue(TEXT("Color"), Section.Color);
