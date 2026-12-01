@@ -50,6 +50,8 @@ public:
 	void FaceTowards(const FVector& Point);
 	/** Hides him, for example while he sits in a car. */
 	void SetInWorld(bool bInWorld);
+	/** His dressed pieces (PersonKit::EPiece order), for a scene to move his head and face. */
+	const TArray<TObjectPtr<UProceduralMeshComponent>>& GetPieces() const { return Pieces; }
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "Person")

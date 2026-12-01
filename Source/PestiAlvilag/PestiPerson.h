@@ -192,6 +192,9 @@ public:
 	virtual FString GetFightName() const { return FString(); }
 	virtual float GetHealthShare() const { return 1.f; }
 
+	/** His dressed pieces (PersonKit::EPiece order), for a scene to move his head and face. */
+	const TArray<TObjectPtr<UProceduralMeshComponent>>& GetPieces() const { return Pieces; }
+
 protected:
 	/** Legs, arms and body (PersonKit::EPiece order), made when play begins. */
 	UPROPERTY(Transient)

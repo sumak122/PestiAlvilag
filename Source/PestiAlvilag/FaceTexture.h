@@ -22,4 +22,11 @@ namespace FaceTexture
 
 	/** A material for a painted face of this look on skin of this colour (nullptr if not Available). */
 	UMaterialInstanceDynamic* Make(const FaceArt::FFaceLook& Look, const FLinearColor& Skin, UObject* Outer);
+
+	/**
+	 * Changes the expression on a face Make gave: the mouth (0 shut, 1 a
+	 * little open, 2 open) and the eyes shut or open. Returns false if Face
+	 * is not a painted face.
+	 */
+	bool SetExpression(UMaterialInstanceDynamic* Face, int32 Mouth, bool bEyesShut);
 }

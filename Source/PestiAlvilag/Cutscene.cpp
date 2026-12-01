@@ -11,6 +11,9 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "PestiHud.h"
+#include "PestiPerson.h"
+#include "ProceduralMeshComponent.h"
+#include "StoryPerson.h"
 
 namespace Film
 {
@@ -152,6 +155,8 @@ ACutscene* ACutscene::PlayTalk(UWorld* World, AActor* With, const FVector& WithA
 	Wide.FromEnd = FMath::Lerp(WideAt, Look, DriftIn);
 	Wide.LookAt = Look;
 	Wide.Seconds = Talk * 0.45f;
+	// He speaks first, then the other answers while the camera is on him.
+	Wide.Speaker = Player;
 	List.Add(Wide);
 
 	// Over his shoulder at the one who talks, from the roomier side.
@@ -159,6 +164,7 @@ ACutscene* ACutscene::PlayTalk(UWorld* World, AActor* With, const FVector& WithA
 	FSceneShot Over;
 	Over.LookAt = Other + FVector(0.0, 0.0, LookUp);
 	Over.Seconds = Talk * 0.55f;
+	Over.Speaker = With;
 	bool bOver = false;
 	for (const double Turn : { Sign, -Sign })
 	{
@@ -194,7 +200,71 @@ ACutscene* ACutscene::PlayTalk(UWorld* World, AActor* With, const FVector& WithA
 		Last.Seconds = TitleSeconds;
 		List.Add(Last);
 	}
-	return Play(World, List, Number, Name, NameEn, TitleSeconds);
+	ACutscene* Cut = Play(World, List, Number, Name, NameEn, TitleSeconds);
+	if (Cut)
+	{
+		Cut->AddTalker(Player, With);
+		Cut->AddTalker(With, Player);
+	}
+	return Cut;
+}
+
+namespace Film
+{
+	/** A person's dressed pieces, if the actor is one of the game's people. */
+	const TArray<TObjectPtr<UProceduralMeshComponent>>* PiecesOf(const AActor* Actor)
+	{
+		if (const AStoryPerson* Story = Cast<AStoryPerson>(Actor))
+		{
+			return &Story->GetPieces();
+		}
+		if (const APestiPerson* Walker = Cast<APestiPerson>(Actor))
+		{
+			return &Walker->GetPieces();
+		}
+		return nullptr;
+	}
+}
+
+void ACutscene::AddTalker(AActor* Who, AActor* LookAt)
+{
+	if (!Who || !Film::PiecesOf(Who))
+	{
+		return;
+	}
+	FTalker& Added = Talkers.AddDefaulted_GetRef();
+	Added.Who = Who;
+	Added.LookAt = LookAt;
+}
+
+void ACutscene::TickTalkers(int32 ShotIndex, float DeltaSeconds)
+{
+	const bool bNewShot = ShotIndex != TalkShot;
+	TalkShot = ShotIndex;
+	const FSceneShot* Shot = Shots.IsValidIndex(ShotIndex) ? &Shots[ShotIndex] : nullptr;
+	for (FTalker& Talker : Talkers)
+	{
+		AActor* Who = Talker.Who.Get();
+		const TArray<TObjectPtr<UProceduralMeshComponent>>* Parts = Film::PiecesOf(Who);
+		if (!Parts)
+		{
+			continue;
+		}
+		if (bNewShot)
+		{
+			const bool bSpeaks = Shot && Shot->Speaker.Get() == Who;
+			Talker.Face.Talk(bSpeaks ? FMath::Max(Shot->Seconds - 0.4f, 0.5f) : 0.f);
+		}
+		// The head turns to the one he talks with, as far as a neck goes.
+		if (const AActor* Other = Talker.LookAt.Get())
+		{
+			const FVector Toward = Other->GetActorLocation() - Who->GetActorLocation();
+			const double NeckYaw = FRotator::NormalizeAxis(Toward.Rotation().Yaw - Who->GetActorRotation().Yaw);
+			const double NeckPitch = FMath::RadiansToDegrees(FMath::Atan2(Toward.Z, FMath::Max(Toward.Size2D(), 1.0)));
+			Talker.Face.HeadPose = FRotator(FMath::Clamp(NeckPitch, -15.0, 15.0), FMath::Clamp(NeckYaw, -40.0, 40.0), 0.0);
+		}
+		Talker.Face.Tick(*Parts, DeltaSeconds);
+	}
 }
 
 void ACutscene::StopAll(const UObject* WorldContextObject)
@@ -274,6 +344,15 @@ void ACutscene::Finish()
 	{
 		Hud->SetSceneTitle(0, FString(), FString());
 	}
+	// Faces still and heads straight again.
+	for (FTalker& Talker : Talkers)
+	{
+		if (const TArray<TObjectPtr<UProceduralMeshComponent>>* Parts = Film::PiecesOf(Talker.Who.Get()))
+		{
+			Talker.Face.Rest(*Parts);
+		}
+	}
+	Talkers.Reset();
 }
 
 void ACutscene::Tick(float DeltaSeconds)
@@ -312,6 +391,7 @@ void ACutscene::Tick(float DeltaSeconds)
 
 	// The shot that runs now, and how far into it.
 	float Start = 0.f;
+	int32 ShotIndex = 0;
 	for (const FSceneShot& Shot : Shots)
 	{
 		const float Length = FMath::Max(Shot.Seconds, 0.1f);
@@ -326,7 +406,9 @@ void ACutscene::Tick(float DeltaSeconds)
 			break;
 		}
 		Start += Length;
+		++ShotIndex;
 	}
+	TickTalkers(ShotIndex, DeltaSeconds);
 
 	if (!bTitleShown && TitleFor > 0.f && Clock >= Total - TitleFor)
 	{

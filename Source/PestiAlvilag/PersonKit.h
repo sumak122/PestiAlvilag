@@ -130,7 +130,7 @@ namespace PersonKit
 	/** How far a seated person's feet are above the standing person's ground (cm). */
 	constexpr double SeatDrop = 44.0;
 
-	enum EPiece : int32 { LegLeft, LegRight, ArmLeft, ArmRight, Body, ShinLeft, ShinRight, SkirtLeft, SkirtRight, ForearmLeft, ForearmRight, NumPieces };
+	enum EPiece : int32 { LegLeft, LegRight, ArmLeft, ArmRight, Body, ShinLeft, ShinRight, SkirtLeft, SkirtRight, ForearmLeft, ForearmRight, Head, NumPieces };
 
 	/**
 	 * Below the hips, a long coat's or dress's skirts hang in two flaps,
@@ -140,11 +140,22 @@ namespace PersonKit
 	 */
 	constexpr float SkirtFollow = 0.5f;
 
-	/** The piece a piece hangs from: a shin from its thigh, a forearm from its upper arm, anything else from the body (NumPieces). */
+	/**
+	 * The piece a piece hangs from: a shin from its thigh, a forearm from its
+	 * upper arm, the head from the body (it turns, nods and tilts on the top
+	 * of the neck, its pivot); anything else from the person's middle (NumPieces).
+	 */
 	inline EPiece ParentOf(int32 Piece)
 	{
 		return Piece == ShinLeft ? LegLeft : Piece == ShinRight ? LegRight
-			: Piece == ForearmLeft ? ArmLeft : Piece == ForearmRight ? ArmRight : NumPieces;
+			: Piece == ForearmLeft ? ArmLeft : Piece == ForearmRight ? ArmRight
+			: Piece == Head ? Body : NumPieces;
+	}
+
+	/** Where the head turns on the top of the neck, in the body's frame: the Head piece's pivot. */
+	inline FVector HeadPivot(float Height)
+	{
+		return FVector(1.2, 0.0, 155.0 * Height / 178.0);
 	}
 
 	/** The forearm under an upper arm (ArmLeft or ArmRight). */
@@ -748,16 +759,19 @@ namespace PersonKit
 		Loft(B, O.Skin, { Flat(0.5, Z(145.0), 6.2 * Nk, 6.4 * Nk), Flat(1.0, Z(152.0), 5.6 * Nk, 5.6 * Nk), Flat(1.5, Z(157.0), 5.0 * Nk, 4.8 * Nk) }, 12, false, false);
 		const FVector HeadAt(1.5, 0.0, Z(165.5));
 		const double Hr = W ? 0.93 : 1.0;
-		DressFace(O, B, HeadAt, Hr, Out.Face);
+		// The head, its face, hair and hat are a piece of their own on the top of the neck.
+		FPiece& Hd = Out.Pieces[Head];
+		Hd.Pivot = HeadPivot(O.Height);
+		DressFace(O, Hd, HeadAt, Hr, Out.Face);
 		// Hair: a cap over the crown, clear of the skull all round so the
 		// hairline is one clean edge above the brow, and the back and sides
 		// down to the nape (longer for a woman), set back so the face and
 		// temples stay bare. A bun on a woman.
-		Blob(B, O.Hair, HeadAt + FVector(-0.3, 0.0, 0.0) * Hr, FVector(10.6, 9.2, 12.0) * Hr, 16, 6, 0.42);
-		Blob(B, O.Hair, HeadAt + FVector(-2.6, 0.0, 0.6) * Hr, FVector(9.6, 9.3, 11.9) * Hr, 16, 8, W ? -0.7 : -0.45);
+		Blob(Hd, O.Hair, HeadAt + FVector(-0.3, 0.0, 0.0) * Hr, FVector(10.6, 9.2, 12.0) * Hr, 16, 6, 0.42);
+		Blob(Hd, O.Hair, HeadAt + FVector(-2.6, 0.0, 0.6) * Hr, FVector(9.6, 9.3, 11.9) * Hr, 16, 8, W ? -0.7 : -0.45);
 		if (W && O.Hat != EHat::Kerchief && O.Hat != EHat::Veil)
 		{
-			Blob(B, O.Hair, HeadAt + FVector(-9.0, 0.0, -2.0), FVector(4.0, 5.0, 4.0), 8, 4);
+			Blob(Hd, O.Hair, HeadAt + FVector(-9.0, 0.0, -2.0), FVector(4.0, 5.0, 4.0), 8, 4);
 		}
 		if (O.bBandaged)
 		{
@@ -766,7 +780,7 @@ namespace PersonKit
 			const FLinearColor Gauze(0.93f, 0.92f, 0.87f);
 			// The band hugs the head and hair, a little out from both, from the brow up.
 			auto Up = [&HeadAt, Hr](double Cm) { return HeadAt.Z + Cm * Hr; };
-			Loft(B, Gauze, {
+			Loft(Hd, Gauze, {
 				Flat(0.65 * Hr, Up(5.0), 10.35 * Hr, 9.1 * Hr),
 				Flat(0.57 * Hr, Up(7.25), 9.2 * Hr, 8.1 * Hr),
 				Flat(0.5 * Hr, Up(9.5), 7.3 * Hr, 6.5 * Hr),
@@ -947,41 +961,41 @@ namespace PersonKit
 		switch (O.Hat)
 		{
 		case EHat::Bowler:
-			Blob(B, O.HatColor, Crown, FVector(10.8, 9.8, 9.5), 14, 6, 0.0);
-			Loft(B, O.HatBand, { Flat(Crown.X, Crown.Z, 10.9, 9.9), Flat(Crown.X, Crown.Z + 2.0, 10.7, 9.7) }, 14, true, true);
-			Loft(B, O.HatColor, { Flat(Crown.X + 0.5, Crown.Z - 1.0, 14.5, 13.0), Flat(Crown.X + 0.5, Crown.Z, 14.5, 13.0) }, 16, true, true);
+			Blob(Hd, O.HatColor, Crown, FVector(10.8, 9.8, 9.5), 14, 6, 0.0);
+			Loft(Hd, O.HatBand, { Flat(Crown.X, Crown.Z, 10.9, 9.9), Flat(Crown.X, Crown.Z + 2.0, 10.7, 9.7) }, 14, true, true);
+			Loft(Hd, O.HatColor, { Flat(Crown.X + 0.5, Crown.Z - 1.0, 14.5, 13.0), Flat(Crown.X + 0.5, Crown.Z, 14.5, 13.0) }, 16, true, true);
 			break;
 		case EHat::Fedora:
-			Loft(B, O.HatColor, {
+			Loft(Hd, O.HatColor, {
 				Flat(Crown.X, Crown.Z, 10.6, 9.6),
 				Flat(Crown.X, Crown.Z + 6.0, 10.0, 9.0),
 				Flat(Crown.X - 0.5, Crown.Z + 10.0, 8.5, 7.2),
 				Flat(Crown.X - 0.5, Crown.Z + 11.0, 6.5, 4.0),
 			}, 14, false, true);
-			Loft(B, O.HatBand, { Flat(Crown.X, Crown.Z + 0.6, 10.8, 9.8), Flat(Crown.X, Crown.Z + 3.2, 10.6, 9.6) }, 14, true, true);
-			Loft(B, O.HatColor, { Flat(Crown.X + 1.0, Crown.Z - 0.6, 16.5, 15.0), Flat(Crown.X + 1.0, Crown.Z + 0.4, 16.5, 15.0) }, 16, true, true);
+			Loft(Hd, O.HatBand, { Flat(Crown.X, Crown.Z + 0.6, 10.8, 9.8), Flat(Crown.X, Crown.Z + 3.2, 10.6, 9.6) }, 14, true, true);
+			Loft(Hd, O.HatColor, { Flat(Crown.X + 1.0, Crown.Z - 0.6, 16.5, 15.0), Flat(Crown.X + 1.0, Crown.Z + 0.4, 16.5, 15.0) }, 16, true, true);
 			break;
 		case EHat::FlatCap:
-			Blob(B, O.HatColor, Crown + FVector(1.5, 0.0, -1.5), FVector(12.0, 10.5, 5.5), 14, 4, 0.0);
-			Loft(B, O.HatColor, {
+			Blob(Hd, O.HatColor, Crown + FVector(1.5, 0.0, -1.5), FVector(12.0, 10.5, 5.5), 14, 4, 0.0);
+			Loft(Hd, O.HatColor, {
 				{ Crown + FVector(10.0, 0.0, -1.6), FVector(0.0, 0.0, 0.4), FVector(0.0, 7.5, 0.0) },
 				{ Crown + FVector(15.5, 0.0, -2.6), FVector(0.0, 0.0, 0.4), FVector(0.0, 6.0, 0.0) },
 			}, 8, true, true);
 			break;
 		case EHat::Boater:
-			Loft(B, O.HatColor, { Flat(Crown.X, Crown.Z, 10.5, 9.5), Flat(Crown.X, Crown.Z + 6.0, 10.5, 9.5) }, 14, false, true);
-			Loft(B, O.HatBand, { Flat(Crown.X, Crown.Z + 0.5, 10.7, 9.7), Flat(Crown.X, Crown.Z + 3.0, 10.7, 9.7) }, 14, true, true);
-			Loft(B, O.HatColor, { Flat(Crown.X, Crown.Z - 0.5, 17.5, 16.0), Flat(Crown.X, Crown.Z + 0.3, 17.5, 16.0) }, 16, true, true);
+			Loft(Hd, O.HatColor, { Flat(Crown.X, Crown.Z, 10.5, 9.5), Flat(Crown.X, Crown.Z + 6.0, 10.5, 9.5) }, 14, false, true);
+			Loft(Hd, O.HatBand, { Flat(Crown.X, Crown.Z + 0.5, 10.7, 9.7), Flat(Crown.X, Crown.Z + 3.0, 10.7, 9.7) }, 14, true, true);
+			Loft(Hd, O.HatColor, { Flat(Crown.X, Crown.Z - 0.5, 17.5, 16.0), Flat(Crown.X, Crown.Z + 0.3, 17.5, 16.0) }, 16, true, true);
 			break;
 		case EHat::Cloche:
-			Loft(B, O.HatColor, {
+			Loft(Hd, O.HatColor, {
 				Flat(Crown.X + 0.5, Crown.Z - 3.8, 12.5, 11.0),
 				Flat(Crown.X, Crown.Z - 1.6, 11.5, 10.2),
 				Flat(Crown.X, Crown.Z + 3.0, 10.8, 9.6),
 				Flat(Crown.X - 0.5, Crown.Z + 7.5, 7.5, 6.5),
 				Flat(Crown.X - 0.5, Crown.Z + 9.0, 3.0, 2.5),
 			}, 14, true, true);
-			Loft(B, O.HatBand, { Flat(Crown.X, Crown.Z - 1.2, 11.7, 10.4), Flat(Crown.X, Crown.Z + 0.8, 11.4, 10.2) }, 14, true, true);
+			Loft(Hd, O.HatBand, { Flat(Crown.X, Crown.Z - 1.2, 11.7, 10.4), Flat(Crown.X, Crown.Z + 0.8, 11.4, 10.2) }, 14, true, true);
 			break;
 		case EHat::Hood:
 		{
@@ -991,14 +1005,14 @@ namespace PersonKit
 			{
 				return FRing{ HeadAt + FVector(X, 0.0, Up) * Hr, FVector(0.0, RadiusY * Hr, 0.0), FVector(0.0, 0.0, RadiusZ * Hr) };
 			};
-			Loft(B, O.HatColor, {
+			Loft(Hd, O.HatColor, {
 				Cowl(8.5, 1.0, 9.2, 11.5),
 				Cowl(2.0, 2.0, 11.0, 13.0),
 				Cowl(-6.0, 1.0, 10.8, 12.5),
 				Cowl(-12.0, -1.0, 7.5, 9.5),
 				Cowl(-14.5, -2.0, 3.0, 4.0),
 			}, 14, false, true);
-			Loft(B, O.HatColor, {
+			Loft(Hd, O.HatColor, {
 				{ HeadAt + FVector(2.0, 0.0, 11.5) * Hr, FVector(0.0, 7.0, 0.0), FVector(0.0, 0.0, 3.0) },
 				{ HeadAt + FVector(8.0, 0.0, 11.0) * Hr, FVector(0.0, 4.0, 0.0), FVector(0.0, 0.0, 2.0) },
 				{ HeadAt + FVector(12.0, 0.0, 8.0) * Hr, FVector(0.0, 0.6, 0.0), FVector(0.0, 0.0, 0.6) },
@@ -1017,15 +1031,15 @@ namespace PersonKit
 			{
 				return FRing{ HeadAt + FVector(X, 0.0, Up) * Hr, FVector(0.0, RadiusY * Hr, 0.0), FVector(0.0, 0.0, RadiusZ * Hr) };
 			};
-			Loft(B, O.HatColor, {
+			Loft(Hd, O.HatColor, {
 				Wrap(6.0, 0.5, 9.6, 12.4),
 				Wrap(1.0, 1.2, 10.4, 13.0),
 				Wrap(-5.5, 1.0, 10.2, 12.4),
 				Wrap(-10.0, -0.5, 7.6, 9.4),
 				Wrap(-11.6, -1.5, 3.2, 4.2),
 			}, 14, false, true);
-			Blob(B, O.HatColor, HeadAt + FVector(5.0, 0.0, -12.4) * Hr, FVector(2.6, 3.2, 2.2), 8, 4);
-			Loft(B, O.HatColor, {
+			Blob(Hd, O.HatColor, HeadAt + FVector(5.0, 0.0, -12.4) * Hr, FVector(2.6, 3.2, 2.2), 8, 4);
+			Loft(Hd, O.HatColor, {
 				{ HeadAt + FVector(-9.5, 0.0, -6.0) * Hr, FVector(0.5, 0.0, 0.0), FVector(0.0, 7.0, 0.0) },
 				{ HeadAt + FVector(-10.0, 0.0, -17.0) * Hr, FVector(0.5, 0.0, 0.0), FVector(0.0, 0.6, 0.0) },
 			}, 4, true, true, PI * 0.25);
@@ -1034,13 +1048,13 @@ namespace PersonKit
 		case EHat::WideBrim:
 		{
 			// A low soft crown, a band with a bow, and a wide brim that dips at the front.
-			Blob(B, O.HatColor, Crown + FVector(0.0, 0.0, -1.5), FVector(10.6, 9.6, 7.0), 14, 5, 0.0);
-			Loft(B, O.HatBand, { Flat(Crown.X, Crown.Z - 1.2, 10.8, 9.8), Flat(Crown.X, Crown.Z + 1.4, 10.4, 9.4) }, 14, true, true);
-			Blob(B, O.HatBand, Crown + FVector(-1.0, 9.6, 0.4), FVector(3.0, 1.6, 2.4), 8, 4);
+			Blob(Hd, O.HatColor, Crown + FVector(0.0, 0.0, -1.5), FVector(10.6, 9.6, 7.0), 14, 5, 0.0);
+			Loft(Hd, O.HatBand, { Flat(Crown.X, Crown.Z - 1.2, 10.8, 9.8), Flat(Crown.X, Crown.Z + 1.4, 10.4, 9.4) }, 14, true, true);
+			Blob(Hd, O.HatBand, Crown + FVector(-1.0, 9.6, 0.4), FVector(3.0, 1.6, 2.4), 8, 4);
 			const double Dip = FMath::DegreesToRadians(9.0);
 			const FVector BrimU(23.0 * FMath::Cos(Dip), 0.0, -23.0 * FMath::Sin(Dip));
 			const FVector BrimAt = Crown + FVector(1.0, 0.0, -1.6);
-			Loft(B, O.HatColor, {
+			Loft(Hd, O.HatColor, {
 				{ BrimAt - FVector(0.0, 0.0, 0.5), BrimU, FVector(0.0, 21.5, 0.0) },
 				{ BrimAt + FVector(0.0, 0.0, 0.4), BrimU, FVector(0.0, 21.5, 0.0) },
 			}, 18, true, true);
@@ -1048,17 +1062,17 @@ namespace PersonKit
 		}
 		case EHat::PeakedCap:
 			// A stiff round cap, a band, and a short shiny peak.
-			Loft(B, O.HatColor, {
+			Loft(Hd, O.HatColor, {
 				Flat(Crown.X, Crown.Z - 1.5, 10.5, 9.5),
 				Flat(Crown.X - 0.3, Crown.Z + 3.0, 11.0, 10.0),
 				Flat(Crown.X - 0.5, Crown.Z + 5.0, 11.8, 10.6),
 			}, 14, false, true);
-			Loft(B, O.HatBand, { Flat(Crown.X, Crown.Z - 1.6, 10.7, 9.7), Flat(Crown.X, Crown.Z + 1.0, 10.8, 9.8) }, 14, true, true);
-			Loft(B, FLinearColor(0.02f, 0.02f, 0.02f), {
+			Loft(Hd, O.HatBand, { Flat(Crown.X, Crown.Z - 1.6, 10.7, 9.7), Flat(Crown.X, Crown.Z + 1.0, 10.8, 9.8) }, 14, true, true);
+			Loft(Hd, FLinearColor(0.02f, 0.02f, 0.02f), {
 				{ Crown + FVector(8.5, 0.0, -1.2), FVector(0.0, 0.0, 0.35), FVector(0.0, 8.0, 0.0) },
 				{ Crown + FVector(14.0, 0.0, -2.8), FVector(0.0, 0.0, 0.35), FVector(0.0, 6.0, 0.0) },
 			}, 8, true, true);
-			Blob(B, O.Buttons, Crown + FVector(10.2, 0.0, 1.8), FVector(0.6, 1.3, 1.3), 6, 3);
+			Blob(Hd, O.Buttons, Crown + FVector(10.2, 0.0, 1.8), FVector(0.6, 1.3, 1.3), 6, 3);
 			break;
 		case EHat::Veil:
 		{
@@ -1070,7 +1084,7 @@ namespace PersonKit
 			{
 				return FRing{ HeadAt + FVector(X, 0.0, Up) * Hr, FVector(0.0, RadiusY * Hr, 0.0), FVector(0.0, 0.0, RadiusZ * Hr) };
 			};
-			Loft(B, White, {
+			Loft(Hd, White, {
 				Wrap(6.2, 0.0, 9.4, 12.6),
 				Wrap(1.0, 0.5, 10.3, 13.4),
 				Wrap(-5.5, 0.5, 10.1, 12.8),
@@ -1080,7 +1094,7 @@ namespace PersonKit
 				{ FVector(4.0, 0.0, Z(150.0)), FVector(4.0, 0.0, 0.0), FVector(0.0, 9.5, 0.0) },
 				{ FVector(11.5 * G, 0.0, Z(133.0)), FVector(1.5, 0.0, 0.0), FVector(0.0, 11.5 * G, 0.0) },
 			}, 12, false, true);
-			Loft(B, O.HatColor, {
+			Loft(Hd, O.HatColor, {
 				Wrap(3.5, 2.0, 11.4, 14.6),
 				Wrap(-2.0, 2.0, 12.0, 15.0),
 				Wrap(-8.0, 1.0, 11.4, 14.0),
@@ -1095,27 +1109,27 @@ namespace PersonKit
 		}
 		case EHat::ClericHat:
 			// A low round crown and a wide flat brim, all black.
-			Blob(B, O.HatColor, Crown + FVector(0.0, 0.0, -1.0), FVector(10.4, 9.4, 6.0), 14, 5, 0.0);
-			Loft(B, O.HatColor, { Flat(Crown.X + 0.5, Crown.Z - 1.4, 18.5, 17.0), Flat(Crown.X + 0.5, Crown.Z - 0.4, 18.5, 17.0) }, 18, true, true);
+			Blob(Hd, O.HatColor, Crown + FVector(0.0, 0.0, -1.0), FVector(10.4, 9.4, 6.0), 14, 5, 0.0);
+			Loft(Hd, O.HatColor, { Flat(Crown.X + 0.5, Crown.Z - 1.4, 18.5, 17.0), Flat(Crown.X + 0.5, Crown.Z - 0.4, 18.5, 17.0) }, 18, true, true);
 			break;
 		case EHat::Helmet:
 		{
 			// A motorcyclist's leather crash helmet: the padded dome with a
 			// ridge over the top, ear flaps, and the goggles pushed up on it.
 			const FVector Dome = Crown + FVector(-0.3, 0.0, -3.5);
-			Blob(B, O.HatColor, Dome, FVector(11.6, 10.6, 10.5), 14, 6, 0.0);
-			Loft(B, O.HatBand, { Flat(Dome.X, Dome.Z - 0.4, 11.8, 10.8), Flat(Dome.X, Dome.Z + 1.6, 11.7, 10.7) }, 16, true, true);
-			Blob(B, O.HatBand, Dome + FVector(0.0, 0.0, 0.2), FVector(11.9, 1.8, 10.7), 12, 6, 0.0);
+			Blob(Hd, O.HatColor, Dome, FVector(11.6, 10.6, 10.5), 14, 6, 0.0);
+			Loft(Hd, O.HatBand, { Flat(Dome.X, Dome.Z - 0.4, 11.8, 10.8), Flat(Dome.X, Dome.Z + 1.6, 11.7, 10.7) }, 16, true, true);
+			Blob(Hd, O.HatBand, Dome + FVector(0.0, 0.0, 0.2), FVector(11.9, 1.8, 10.7), 12, 6, 0.0);
 			for (const double Side : { -1.0, 1.0 })
 			{
-				Blob(B, O.HatColor, Dome + FVector(0.5, 10.2 * Side, -5.5), FVector(4.6, 1.6, 6.0), 10, 5);
+				Blob(Hd, O.HatColor, Dome + FVector(0.5, 10.2 * Side, -5.5), FVector(4.6, 1.6, 6.0), 10, 5);
 				// The goggles' two round lenses in nickel rims, on the brow above the band.
 				const FVector Lens = Dome + FVector(10.0, 3.8 * Side, 3.2);
-				Loft(B, FLinearColor(0.50f, 0.50f, 0.52f), {
+				Loft(Hd, FLinearColor(0.50f, 0.50f, 0.52f), {
 					{ Lens, FVector(0.0, 2.6, 0.0), FVector(0.0, 0.0, 2.3) },
 					{ Lens + FVector(1.6, 0.0, 0.3), FVector(0.0, 2.6, 0.0), FVector(0.0, 0.0, 2.3) },
 				}, 12, false, true);
-				Loft(B, FLinearColor(0.20f, 0.24f, 0.22f), {
+				Loft(Hd, FLinearColor(0.20f, 0.24f, 0.22f), {
 					{ Lens + FVector(1.7, 0.0, 0.3), FVector(0.0, 2.0, 0.0), FVector(0.0, 0.0, 1.8) },
 					{ Lens + FVector(1.9, 0.0, 0.3), FVector(0.0, 2.0, 0.0), FVector(0.0, 0.0, 1.8) },
 				}, 12, false, true);

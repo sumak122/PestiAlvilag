@@ -19,6 +19,8 @@ namespace FaceTexture::Private
 	TWeakObjectPtr<UMaterial> SharedMaterial;
 	/** Pictures by look, while someone wears them. */
 	TMap<uint32, TWeakObjectPtr<UTexture2D>> Pictures;
+	/** Each painted face's look, to change its expression. */
+	TMap<TWeakObjectPtr<UMaterialInstanceDynamic>, FaceArt::FFaceLook> Faces;
 
 	/** A texture from FaceArt's R, G, B, A pixels, with its smaller copies for far away. */
 	UTexture2D* MakePicture(const FaceArt::FFaceLook& Look)
@@ -95,6 +97,37 @@ namespace FaceTexture::Private
 		return Texture;
 	}
 
+	/** The picture of a look: one already painted while someone wears it, or a new one. */
+	UTexture2D* PictureOf(const FaceArt::FFaceLook& Look)
+	{
+		const uint32 Key = Look.Key();
+		if (const TWeakObjectPtr<UTexture2D>* Known = Pictures.Find(Key))
+		{
+			if (UTexture2D* Found = Known->Get())
+			{
+				return Found;
+			}
+		}
+		UTexture2D* Picture = MakePicture(Look);
+		if (!Picture)
+		{
+			return nullptr;
+		}
+		Pictures.Add(Key, Picture);
+		// Forget pictures nobody wears any more now and then.
+		if (Pictures.Num() > 256)
+		{
+			for (auto It = Pictures.CreateIterator(); It; ++It)
+			{
+				if (!It.Value().IsValid())
+				{
+					It.RemoveCurrent();
+				}
+			}
+		}
+		return Picture;
+	}
+
 	template <typename TExpression>
 	TExpression* AddExpression(UMaterial* Material)
 	{
@@ -149,36 +182,39 @@ bool FaceTexture::Available()
 #endif
 }
 
+bool FaceTexture::SetExpression(UMaterialInstanceDynamic* Face, int32 Mouth, bool bEyesShut)
+{
+#if WITH_EDITOR
+	using namespace FaceTexture::Private;
+
+	const FaceArt::FFaceLook* Known = Face ? Faces.Find(Face) : nullptr;
+	if (!Known)
+	{
+		return false;
+	}
+	FaceArt::FFaceLook Look = *Known;
+	Look.Mouth = Mouth;
+	Look.bEyesShut = bEyesShut;
+	if (UTexture2D* Picture = PictureOf(Look))
+	{
+		Face->SetTextureParameterValue(TEXT("Face"), Picture);
+		return true;
+	}
+	return false;
+#else
+	return false;
+#endif
+}
+
 UMaterialInstanceDynamic* FaceTexture::Make(const FaceArt::FFaceLook& Look, const FLinearColor& Skin, UObject* Outer)
 {
 #if WITH_EDITOR
 	using namespace FaceTexture::Private;
 
-	const uint32 Key = Look.Key();
-	UTexture2D* Picture = nullptr;
-	if (const TWeakObjectPtr<UTexture2D>* Known = Pictures.Find(Key))
-	{
-		Picture = Known->Get();
-	}
+	UTexture2D* Picture = PictureOf(Look);
 	if (!Picture)
 	{
-		Picture = MakePicture(Look);
-		if (!Picture)
-		{
-			return nullptr;
-		}
-		Pictures.Add(Key, Picture);
-		// Forget pictures nobody wears any more now and then.
-		if (Pictures.Num() > 256)
-		{
-			for (auto It = Pictures.CreateIterator(); It; ++It)
-			{
-				if (!It.Value().IsValid())
-				{
-					It.RemoveCurrent();
-				}
-			}
-		}
+		return nullptr;
 	}
 	if (!SharedMaterial.IsValid())
 	{
@@ -187,6 +223,21 @@ UMaterialInstanceDynamic* FaceTexture::Make(const FaceArt::FFaceLook& Look, cons
 	UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(SharedMaterial.Get(), Outer);
 	Paint->SetTextureParameterValue(TEXT("Face"), Picture);
 	Paint->SetVectorParameterValue(TEXT("Color"), Skin);
+	// Forget faces that are gone now and then.
+	if (Faces.Num() > 512)
+	{
+		for (auto It = Faces.CreateIterator(); It; ++It)
+		{
+			if (!It.Key().IsValid())
+			{
+				It.RemoveCurrent();
+			}
+		}
+	}
+	FaceArt::FFaceLook Resting = Look;
+	Resting.Mouth = 0;
+	Resting.bEyesShut = false;
+	Faces.Add(Paint, Resting);
 	return Paint;
 #else
 	return nullptr;

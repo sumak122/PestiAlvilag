@@ -11,7 +11,7 @@ class UProceduralMeshComponent;
 class USceneComponent;
 
 /**
- * Puts a person from the dress-up kit (PersonKit) into the game: eleven mesh
+ * Puts a person from the dress-up kit (PersonKit) into the game: twelve mesh
  * pieces made while the game runs, each painted in its outfit's colours.
  */
 namespace PersonModel
@@ -30,7 +30,8 @@ namespace PersonModel
 	 * arms at the elbows. Any pieces already in InOutPieces
 	 * are removed first. The pieces come in PersonKit::EPiece order: left
 	 * thigh, right thigh, left arm, right arm, body, left shin, right shin,
-	 * left skirt, right skirt, left forearm, right forearm.
+	 * left skirt, right skirt, left forearm, right forearm, head (on the
+	 * body, at the top of the neck).
 	 */
 	void Dress(AActor* Owner, USceneComponent* Parent, UMaterialInterface* BaseMaterial, const PersonKit::FOutfit& Outfit,
 		TArray<TObjectPtr<UProceduralMeshComponent>>& InOutPieces);
@@ -54,6 +55,42 @@ namespace PersonModel
 
 	/** Bends the elbows of a dressed person (degrees, positive brings the forearm forward and up). */
 	void PoseElbows(const TArray<TObjectPtr<UProceduralMeshComponent>>& Pieces, float Left, float Right);
+
+	/** Turns the head on the neck: pitch nods (positive looks up), yaw turns it, roll tilts it to the side. */
+	void PoseHead(const TArray<TObjectPtr<UProceduralMeshComponent>>& Pieces, const FRotator& Turn);
+
+	/** The expression on a painted face: the mouth 0 shut, 1 a little open, 2 open; the eyes shut (a blink). */
+	void SetExpression(const TArray<TObjectPtr<UProceduralMeshComponent>>& Pieces, int32 Mouth, bool bEyesShut);
+
+	/**
+	 * A face that lives: blinks now and then, and while Talk lasts the mouth
+	 * opens and shuts as he speaks and the head nods and turns a little.
+	 * HeadPose is where the head looks when still. Keep one per person and
+	 * Tick it every frame with his pieces.
+	 */
+	struct FFaceAnim
+	{
+		FRotator HeadPose = FRotator::ZeroRotator;
+
+		/** Talk for this long (seconds); 0 stops. */
+		void Talk(float Seconds) { TalkLeft = Seconds; }
+		bool IsTalking() const { return TalkLeft > 0.f; }
+		void Tick(const TArray<TObjectPtr<UProceduralMeshComponent>>& Pieces, float DeltaSeconds);
+		/** Back to a still head, mouth shut and eyes open. */
+		void Rest(const TArray<TObjectPtr<UProceduralMeshComponent>>& Pieces);
+
+	private:
+		float TalkLeft = 0.f;
+		float Clock = 0.f;
+		float NextBlink = 1.5f;
+		float BlinkLeft = 0.f;
+		float NextMouth = 0.f;
+		int32 Mouth = 0;
+		int32 ShownMouth = -1;
+		bool bShownShut = false;
+		/** How much of the talking sway is on (0..1), eased in and out. */
+		float Sway = 0.f;
+	};
 
 	/**
 	 * Someone out on the streets of Pest in the autumn of 1932. On foot

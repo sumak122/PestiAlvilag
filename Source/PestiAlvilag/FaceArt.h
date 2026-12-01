@@ -41,11 +41,15 @@ namespace FaceArt
 		/** Stubble or a full beard's colour over the jaw, and how thick (0 none). */
 		FLinearColor Stubble = FLinearColor(0.10f, 0.07f, 0.05f);
 		float StubbleAmount = 0.f;
+		/** The expression of the moment (talking, blinking): the mouth 0 shut, 1 a little open, 2 open; the eyes shut. */
+		int32 Mouth = 0;
+		bool bEyesShut = false;
 
 		uint32 Key() const
 		{
 			auto Q = [](float V) { return uint32(FMath::Clamp(V, 0.f, 1.f) * 40.f + 0.5f); };
-			uint32 K = (bWoman ? 1u : 0u) | (bOlder ? 2u : 0u) | (uint32(Kind & 3) << 2) | (uint32(Eye & 3) << 4);
+			uint32 K = (bWoman ? 1u : 0u) | (bOlder ? 2u : 0u) | (uint32(Kind & 3) << 2) | (uint32(Eye & 3) << 4)
+				| (uint32(FMath::Clamp(Mouth, 0, 2)) << 6) | (bEyesShut ? 256u : 0u);
 			const uint32 Parts[] = { Q(Skin.R), Q(Skin.G), Q(Skin.B), Q(Brow.R), Q(Brow.G), Q(Brow.B), Q(Stubble.R), Q(Stubble.G), Q(Stubble.B), Q(StubbleAmount) };
 			for (const uint32 P : Parts)
 			{
@@ -267,7 +271,22 @@ namespace FaceArt
 							Over(Deep, 0.35 * LineCover(FMath::Abs(Dz - Fold), 0.03, 0.10) * (1.0 - T));
 						}
 					}
-					if (Inside > -Pixel)
+					if (L.bEyesShut)
+					{
+						// Shut: the lid over the eye, its lashes in a line curving down.
+						const double T = FMath::Abs(Dy) / 1.5;
+						if (Inside > -Pixel)
+						{
+							Over(Shade, 0.25 * Smooth(-Pixel, Pixel, Inside));
+						}
+						if (T < 1.05)
+						{
+							const double Tc = FMath::Min(T, 1.0);
+							const double Shut = -0.12 - 0.16 * (1.0 - Tc * Tc);
+							Over(Lash, 0.9 * LineCover(FMath::Abs(Dz - Shut), W ? 0.08 : 0.06, 0.04) * (1.0 - Smooth(0.85, 1.05, T)));
+						}
+					}
+					else if (Inside > -Pixel)
 					{
 						const double In = Smooth(-Pixel, Pixel, Inside);
 						Over(White, In);
@@ -285,6 +304,7 @@ namespace FaceArt
 						Over(Shade, In * 0.5 * Smooth(Up - 0.35, Up, Dz));
 					}
 					// The lash line along the upper lid, flicked out at the corner on a woman.
+					if (!L.bEyesShut)
 					{
 						const double T = FMath::Abs(Dy) / 1.5;
 						if (T < 1.15)
@@ -328,15 +348,32 @@ namespace FaceArt
 						const double LineZ = MouthZ - 0.10 * Tc * Tc;
 						const double Bow = 0.12 * FMath::Exp(-FMath::Square(Ay / 0.35));
 						const double UpperTop = LineZ + (W ? 0.62 : 0.42) * FMath::Pow(1.0 - Tc * Tc, 0.6) - Bow;
-						const double LowerBottom = LineZ - (W ? 0.72 : 0.55) * FMath::Pow(1.0 - Tc * Tc, 0.7);
+						// Talking opens the mouth: the lower lip drops and the dark inside shows, the top teeth when wide.
+						const double Open = (L.Mouth >= 2 ? 0.95 : L.Mouth == 1 ? 0.45 : 0.0) * (W ? 0.9 : 1.0);
+						const double Gape = Open * FMath::Sqrt(FMath::Max(0.0, 1.0 - Tc * Tc * 1.15));
+						const double LowerTop = LineZ - Gape;
+						const double LowerBottom = LowerTop - (W ? 0.72 : 0.55) * FMath::Pow(1.0 - Tc * Tc, 0.7);
 						if (T < 1.0)
 						{
 							Over(UpperLip, 0.92 * Smooth(-Pixel, Pixel, FMath::Min(UpperTop - Z, Z - LineZ)));
-							Over(LowerLip, 0.88 * Smooth(-Pixel, Pixel, FMath::Min(LineZ - Z, Z - LowerBottom)));
+							Over(LowerLip, 0.88 * Smooth(-Pixel, Pixel, FMath::Min(LowerTop - Z, Z - LowerBottom)));
+							if (Gape > 0.0)
+							{
+								const double InMouth = Smooth(-Pixel, Pixel, FMath::Min(LineZ - Z, Z - LowerTop));
+								Over(FLinearColor(0.10f, 0.02f, 0.02f), InMouth);
+								if (Open > 0.5)
+								{
+									Over(FLinearColor(0.78f, 0.76f, 0.68f), InMouth * Smooth(-Pixel, Pixel, Z - (LineZ - 0.16)) * (1.0 - Smooth(0.55, 0.75, T)));
+								}
+							}
 							// A soft shadow under the lower lip.
 							Over(Shade, 0.35 * LineCover(FMath::Abs(Z - (LowerBottom - 0.25)), 0.12, 0.25));
 						}
 						Over(Deep, 0.85 * LineCover(FMath::Abs(Z - LineZ), 0.045, 0.05) * (1.0 - Smooth(0.95, 1.1, T)));
+						if (Gape > 0.0)
+						{
+							Over(Deep, 0.6 * LineCover(FMath::Abs(Z - LowerTop), 0.035, 0.04) * (1.0 - Smooth(0.9, 1.05, T)));
+						}
 					}
 				}
 

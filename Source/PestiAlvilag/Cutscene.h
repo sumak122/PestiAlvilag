@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "PersonModel.h"
 #include "Cutscene.generated.h"
 
 class ACameraActor;
@@ -16,6 +17,8 @@ struct FSceneShot
 	FVector FromEnd = FVector::ZeroVector;
 	FVector LookAt = FVector::ZeroVector;
 	float Seconds = 3.f;
+	/** Who talks in this shot: his mouth moves and his head nods (a person added with AddTalker). */
+	TWeakObjectPtr<AActor> Speaker;
 };
 
 /**
@@ -48,6 +51,13 @@ public:
 	static ACutscene* PlayTalk(UWorld* World, AActor* With, const FVector& WithAt, float Seconds,
 		int32 Number = 0, const FString& Name = FString(), const FString& NameEn = FString());
 
+	/**
+	 * A person in the scene whose face lives while it plays: he blinks,
+	 * turns his head to LookAt, and talks in the shots that name him as
+	 * their Speaker. Works for story people, walkers and the player.
+	 */
+	void AddTalker(AActor* Who, AActor* LookAt);
+
 	/** Where a camera can stand on the way from From (a person) to Want, short of walls; OutReach gives how far it got (cm). */
 	static FVector Clear(UWorld* World, const FVector& From, const FVector& Want, const TArray<const AActor*>& Ignore, double& OutReach);
 
@@ -76,6 +86,18 @@ private:
 
 	/** The player held still while the scene plays. */
 	TWeakObjectPtr<APlayerController> Held;
+
+	/** The people whose faces live in the scene (AddTalker). */
+	struct FTalker
+	{
+		TWeakObjectPtr<AActor> Who;
+		TWeakObjectPtr<AActor> LookAt;
+		PersonModel::FFaceAnim Face;
+	};
+	TArray<FTalker> Talkers;
+	/** The shot whose speaker talks now. */
+	int32 TalkShot = -1;
+	void TickTalkers(int32 ShotIndex, float DeltaSeconds);
 
 	float Clock = 0.f;
 	float Total = 0.f;
