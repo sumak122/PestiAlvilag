@@ -23,6 +23,7 @@
 #include "PestiCar.h"
 #include "PestiHud.h"
 #include "PestiPerson.h"
+#include "Ruffian.h"
 #include "StoryPerson.h"
 #include "Tattersall.h"
 
@@ -63,6 +64,8 @@ namespace EjszakaPlan
 	constexpr float WatchSpeed = 150.f;
 	constexpr double ArrivedNear = 50.0;
 	constexpr int32 NumLads = 3;
+	// How keen the lads are on each other (ARuffian::Attack): slow, a show more than a fight.
+	constexpr float LadEager = 0.35f;
 
 	// The SSK on its turntable, a little above it so it settles.
 	constexpr double SskLift = 60.0;
@@ -323,25 +326,33 @@ void AMissionEjszaka::StartRow()
 	}
 	bRow = true;
 	const FTransform Frame = ATattersall::Frame(GetWorld());
+	const double Ground = Frame.GetLocation().Z;
 	for (int32 i = 0; i < EjszakaPlan::NumLads; ++i)
 	{
-		const FVector Local = EjszakaPlan::LaneSpot + FVector(i * 90.0 - 90.0, (i % 2) * 70.0 - 35.0, 0.0);
-		const FVector At = Frame.TransformPosition(Local) + FVector(0.0, 0.0, PersonModel::MiddleHeight);
-		AStoryPerson* Lad = SpawnForMission<AStoryPerson>(At, HallYaw(i * 120.0));
-		if (Lad)
+		const FVector Local = EjszakaPlan::LaneSpot + FVector(i * 110.0 - 110.0, (i % 2) * 80.0 - 40.0, 0.0);
+		const FVector At = Frame.TransformPosition(Local);
+		const FTransform Place(FRotator(0.0, HallYaw(i * 120.0), 0.0), FVector(At.X, At.Y, Ground + PersonModel::MiddleHeight + 10.0));
+		ARuffian* Lad = GetWorld()->SpawnActorDeferred<ARuffian>(ARuffian::StaticClass(), Place, this, nullptr,
+			ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (!Lad)
 		{
-			Lad->SetOutfit(BoxingYardModel::Lad(i));
-			Lad->WalkSpeed = 240.f;
-			Lads[i] = Lad;
+			continue;
 		}
+		Lad->Kind = ERuffian::Hired;
+		Lad->StreetDress = BoxingYardModel::Lad(i);
+		Lad->FinishSpawning(Place);
+		AddMissionActor(Lad);
+		Lads[i] = Lad;
 	}
-	// Each goes for the next: a scuffle round and round.
-	for (int32 i = 0; i < EjszakaPlan::NumLads; ++i)
+	// Two go at each other, slowly, for show; the third dances round them with his fists up.
+	if (Lads[0] && Lads[1])
 	{
-		if (Lads[i] && Lads[(i + 1) % EjszakaPlan::NumLads])
-		{
-			Lads[i]->Follow(Lads[(i + 1) % EjszakaPlan::NumLads].Get());
-		}
+		Lads[0]->Attack(Lads[1].Get(), EjszakaPlan::LadEager);
+		Lads[1]->Attack(Lads[0].Get(), EjszakaPlan::LadEager);
+	}
+	if (Lads[2] && Lads[0])
+	{
+		Lads[2]->Circle(Lads[0].Get(), Hall(EjszakaPlan::LaneSpot + FVector(150.0, -60.0, 0.0)));
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
 	NextThump = Now;
@@ -360,16 +371,9 @@ void AMissionEjszaka::TickRow()
 	if (Now >= NextThump)
 	{
 		// Blows and shoves: now and then someone hits the wall or a dustbin.
-		NextThump = Now + FMath::FRandRange(0.5, 1.4);
+		NextThump = Now + FMath::FRandRange(1.5, 3.5);
 		UCrashSound* Sound = SoundAt(Middle);
 		Sound->Queue(FMath::RandBool() ? CrashSynth::EKind::Bump : CrashSynth::EKind::Clang, FMath::FRandRange(0.25f, 0.6f), 0.f);
-		for (AStoryPerson* Lad : Lads)
-		{
-			if (Lad)
-			{
-				Lad->FollowDistance = FMath::FRandRange(50.f, 150.f);
-			}
-		}
 	}
 	if (Now < NextShout)
 	{
@@ -551,12 +555,12 @@ void AMissionEjszaka::OnStepStarted(int32 Step)
 	if (Step == EjszakaPlan::LoseStep)
 	{
 		// The lads scatter, and the watchman is left staring at the broken doors.
-		for (AStoryPerson* Lad : Lads)
+		for (TObjectPtr<ARuffian>& Lad : Lads)
 		{
 			if (Lad)
 			{
-				Lad->Follow(nullptr);
-				Lad->SetInWorld(false);
+				Lad->Destroy();
+				Lad = nullptr;
 			}
 		}
 		bRow = false;

@@ -7,6 +7,7 @@
 #include "MissionEjszaka.generated.h"
 
 class APestiCar;
+class ARuffian;
 class AStoryPerson;
 class ATargetPoint;
 class UCrashSound;
@@ -84,8 +85,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<APestiCar> Ssk;
 
+	/** Bandi's lads, fighting each other in the lane (ARuffian Kind Hired). */
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<AStoryPerson>> Lads;
+	TArray<TObjectPtr<ARuffian>> Lads;
 
 	/** The spot the watchman walks to. */
 	UPROPERTY(Transient)
