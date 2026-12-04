@@ -2,6 +2,7 @@
 
 #include "PersonModel.h"
 
+#include "FaceTexture.h"
 #include "PassersbyModel.h"
 #include "PoliceModel.h"
 
@@ -110,12 +111,15 @@ namespace PersonModel
 			return;
 		}
 
+		// Paint the face where we can: eyes, brows and lips as a picture on the head.
+		FOutfit Dressed = Outfit;
+		Dressed.bPaintedFace = BaseMaterial && FaceTexture::Available();
 		FPerson Person;
-		Build(Outfit, Person);
+		Build(Dressed, Person);
 		// A constable in a fight: the rest of his uniform on the body, the truncheon in his right fist.
 		if (Outfit.bUniform)
 		{
-			PoliceModel::BuildUniform(Outfit, Person.Pieces[Body]);
+			PoliceModel::BuildUniform(Outfit, Person.Pieces[Body], Person.Pieces[Head]);
 			FPiece Club;
 			PoliceModel::BuildTruncheon(Outfit, Club);
 			FPiece& Lower = Person.Pieces[ForearmRight];
@@ -157,8 +161,13 @@ namespace PersonModel
 			{
 				const FSection& Section = Piece.Sections[s];
 				Mesh->CreateMeshSection_LinearColor(s, Section.Vertices, Section.Triangles, Section.Normals,
-					TArray<FVector2D>(), TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
-				if (BaseMaterial)
+					Section.UVs, TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
+				UMaterialInstanceDynamic* Face = Section.bFace ? FaceTexture::Make(Person.Face, Section.Color, Owner) : nullptr;
+				if (Face)
+				{
+					Mesh->SetMaterial(s, Face);
+				}
+				else if (BaseMaterial)
 				{
 					UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(BaseMaterial, Owner);
 					Paint->SetVectorParameterValue(TEXT("Color"), Section.Color);
@@ -204,6 +213,94 @@ namespace PersonModel
 				Pieces[Parts[i]]->SetRelativeRotation(FRotator(Bends[i], 0.f, 0.f));
 			}
 		}
+	}
+
+	void PoseHead(const TArray<TObjectPtr<UProceduralMeshComponent>>& Pieces, const FRotator& Turn)
+	{
+		if (Pieces.IsValidIndex(Head) && Pieces[Head])
+		{
+			Pieces[Head]->SetRelativeRotation(Turn);
+		}
+	}
+
+	void SetExpression(const TArray<TObjectPtr<UProceduralMeshComponent>>& Pieces, int32 Mouth, bool bEyesShut)
+	{
+		UProceduralMeshComponent* HeadMesh = Pieces.IsValidIndex(Head) ? Pieces[Head].Get() : nullptr;
+		if (!HeadMesh)
+		{
+			return;
+		}
+		for (int32 m = 0; m < HeadMesh->GetNumMaterials(); ++m)
+		{
+			if (FaceTexture::SetExpression(Cast<UMaterialInstanceDynamic>(HeadMesh->GetMaterial(m)), Mouth, bEyesShut))
+			{
+				return;
+			}
+		}
+	}
+
+	void FFaceAnim::Tick(const TArray<TObjectPtr<UProceduralMeshComponent>>& Pieces, float DeltaSeconds)
+	{
+		Clock += DeltaSeconds;
+
+		// A blink every few seconds, a little more often while talking.
+		NextBlink -= DeltaSeconds;
+		if (NextBlink <= 0.f)
+		{
+			BlinkLeft = 0.12f;
+			NextBlink = FMath::FRandRange(2.2f, 5.5f) * (IsTalking() ? 0.7f : 1.f);
+		}
+		const bool bShut = BlinkLeft > 0.f;
+		BlinkLeft -= DeltaSeconds;
+
+		// Talking: the mouth jumps between shut, a little and wide open, syllable by syllable.
+		if (IsTalking())
+		{
+			TalkLeft -= DeltaSeconds;
+			NextMouth -= DeltaSeconds;
+			if (NextMouth <= 0.f)
+			{
+				const float Roll = FMath::FRand();
+				const int32 Was = Mouth;
+				Mouth = Roll < 0.25f ? 0 : Roll < 0.65f ? 1 : 2;
+				if (Mouth == Was)
+				{
+					Mouth = (Mouth + 1) % 3;
+				}
+				NextMouth = FMath::FRandRange(0.07f, 0.16f);
+			}
+		}
+		else
+		{
+			Mouth = 0;
+		}
+		if (Mouth != ShownMouth || bShut != bShownShut)
+		{
+			SetExpression(Pieces, Mouth, bShut);
+			ShownMouth = Mouth;
+			bShownShut = bShut;
+		}
+
+		// The head nods and turns a little as he speaks, and settles when he stops.
+		const float Want = IsTalking() ? 1.f : 0.f;
+		Sway += (Want - Sway) * FMath::Min(1.f, DeltaSeconds * 3.f);
+		const FRotator Moving(
+			(FMath::Sin(Clock * 4.3f) * 2.5f + FMath::Sin(Clock * 7.1f) * 1.0f) * Sway,
+			FMath::Sin(Clock * 1.7f) * 4.0f * Sway,
+			FMath::Sin(Clock * 2.3f) * 2.0f * Sway);
+		PoseHead(Pieces, HeadPose + Moving);
+	}
+
+	void FFaceAnim::Rest(const TArray<TObjectPtr<UProceduralMeshComponent>>& Pieces)
+	{
+		TalkLeft = 0.f;
+		Sway = 0.f;
+		Mouth = 0;
+		HeadPose = FRotator::ZeroRotator;
+		SetExpression(Pieces, 0, false);
+		ShownMouth = 0;
+		bShownShut = false;
+		PoseHead(Pieces, FRotator::ZeroRotator);
 	}
 
 	FOutfit RandomOutfit(FRandomStream& Random, bool bOnFoot)

@@ -189,7 +189,7 @@ APoliceman::APoliceman()
 void APoliceman::PutOnUniform(const PersonKit::FOutfit& Uniform)
 {
 	SetOutfit(Uniform);
-	for (TObjectPtr<UProceduralMeshComponent>* Extra : { &Kit, &Truncheon, &Earpiece })
+	for (TObjectPtr<UProceduralMeshComponent>* Extra : { &Kit, &KitHead, &Truncheon, &Earpiece })
 	{
 		if (*Extra)
 		{
@@ -198,15 +198,20 @@ void APoliceman::PutOnUniform(const PersonKit::FOutfit& Uniform)
 		}
 	}
 	USceneComponent* BodyPart = Limb(PersonKit::Body);
+	USceneComponent* HeadPart = Limb(PersonKit::Head);
 	USceneComponent* RightHand = Limb(PersonKit::ForearmRight);
 	USceneComponent* LeftHand = Limb(PersonKit::ForearmLeft);
-	if (!BodyPart || !RightHand || !LeftHand)
+	if (!BodyPart || !HeadPart || !RightHand || !LeftHand)
 	{
 		return;
 	}
 	PersonKit::FPiece Extras;
-	PoliceModel::BuildUniform(Uniform, Extras);
+	// The shako sits on the head piece, so it turns and nods with him.
+	PersonKit::FPiece HeadExtras;
+	HeadExtras.Pivot = PersonKit::HeadPivot(Uniform.Height);
+	PoliceModel::BuildUniform(Uniform, Extras, HeadExtras);
 	Kit = PolicePatrol::MakeMesh(this, BodyPart, Extras, BaseMaterial);
+	KitHead = PolicePatrol::MakeMesh(this, HeadPart, HeadExtras, BaseMaterial);
 	PersonKit::FPiece Club;
 	PoliceModel::BuildTruncheon(Uniform, Club);
 	Truncheon = PolicePatrol::MakeMesh(this, RightHand, Club, BaseMaterial);

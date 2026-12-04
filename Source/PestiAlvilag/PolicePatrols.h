@@ -49,6 +49,9 @@ public:
 private:
 	UPROPERTY(Transient)
 	TObjectPtr<UProceduralMeshComponent> Kit;
+	/** The shako, on his head piece. */
+	UPROPERTY(Transient)
+	TObjectPtr<UProceduralMeshComponent> KitHead;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UProceduralMeshComponent> Truncheon;
