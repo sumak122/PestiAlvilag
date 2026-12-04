@@ -87,7 +87,7 @@ namespace CarShowModel
 	constexpr double GalleryDepth = 420.0; // the gallery across the back
 	constexpr double GalleryZ = 400.0;
 	constexpr double OfficeY = 500.0;      // the office, under the gallery, from here to the right wall
-	constexpr double SideDoorX = -2700.0;  // the side door in the left wall (Y = -HalfWidth)
+	constexpr double SideDoorX = -2450.0;  // the side door in the left wall (Y = -HalfWidth), just past the gallery stair
 
 	/** Where things are, in the hall's frame. */
 	namespace Spots
@@ -968,6 +968,192 @@ namespace CarShowModel
 		Add(Out, MarketModel::Cylinder, Paper, C + FVector(70, -60, 80), FVector(8, 8, 12), 0.0, false);
 		Span(Out, Paper, C + FVector(45, -115, 74), C + FVector(85, -80, 75), false);
 		Lamps.Add({ C + FVector(110, -90, 92), 400.f });
+	}
+
+	/** Gáspár the show mechanic, in his blue overalls and cap, a pencil moustache. */
+	inline PersonKit::FOutfit Gaspar()
+	{
+		PersonKit::FOutfit O = Mechanic();
+		O.Height = 172.f;
+		O.Build = 1.05f;
+		O.bMoustache = true;
+		O.MoustacheKind = PersonKit::EMoustache::Pencil;
+		O.Shirt = FLinearColor(0.16f, 0.24f, 0.40f);
+		O.bBelt = true;
+		O.Belt = FLinearColor(0.08f, 0.05f, 0.03f);
+		O.Hair = FLinearColor(0.18f, 0.12f, 0.07f);
+		return O;
+	}
+
+	/** Anyone in Gáspár's overalls (the player, who keeps his face and build): blue from collar to boots, a blue cap. */
+	inline PersonKit::FOutfit Overalls(const PersonKit::FOutfit& In)
+	{
+		PersonKit::FOutfit O = In;
+		const PersonKit::FOutfit Blue = Gaspar();
+		O.Hat = PersonKit::EHat::FlatCap;
+		O.HatColor = Blue.HatColor;
+		O.Top = PersonKit::ETop::Jacket;
+		O.Coat = Blue.Coat;
+		O.Trousers = Blue.Trousers;
+		O.Shirt = Blue.Shirt;
+		O.bTie = false;
+		O.bScarf = false;
+		O.bBoots = true;
+		O.bBelt = true;
+		O.Belt = Blue.Belt;
+		O.bLong = false;
+		O.bFurCollar = false;
+		O.Held = PersonKit::EHeld::None;
+		return O;
+	}
+
+	/** Pityu, a newsboy on Kerepesi út who will do a lot for fifty fillér. */
+	inline PersonKit::FOutfit Urchin()
+	{
+		PersonKit::FOutfit O;
+		O.Height = 138.f;
+		O.Build = 0.9f;
+		O.Hat = PersonKit::EHat::FlatCap;
+		O.HatColor = FLinearColor(0.14f, 0.11f, 0.08f);
+		O.Top = PersonKit::ETop::Jacket;
+		O.Coat = FLinearColor(0.28f, 0.19f, 0.12f);
+		O.Trousers = FLinearColor(0.10f, 0.09f, 0.08f);
+		O.Shirt = FLinearColor(0.70f, 0.66f, 0.58f);
+		O.bTie = false;
+		O.bScarf = true;
+		O.Scarf = FLinearColor(0.50f, 0.12f, 0.08f);
+		O.Held = PersonKit::EHeld::Newspaper;
+		return O;
+	}
+
+	/** Gáspár's corner under the left of the gallery at the back: his bench, and the hook with his overalls and hall pass. */
+	namespace Workshop
+	{
+		/** Where he stands at the bench, and which way he faces (to the back wall). */
+		const FVector Gaspar(-3445.0, -700.0, 0.0);
+		constexpr double GasparYaw = 180.0;
+		/** Where the player stands to take the overalls off the hook. */
+		const FVector Grab(-3470.0, -300.0, 0.0);
+	}
+
+	/** The mechanic's corner: bench, vice, pegboard and tools, tyres, an oil drum, a lamp; the overalls on their hook while bOveralls. */
+	inline void BuildWorkshop(TArray<FShape>& Out, TArray<FLamp>& Lamps, bool bOveralls)
+	{
+		using namespace Colors;
+		const double Back = -Depth + WallThick * 0.5 + 2.0;
+		const FLinearColor Bench(0.24f, 0.15f, 0.08f);
+		const FLinearColor Peg(0.55f, 0.44f, 0.28f);
+		const FLinearColor Steel(0.42f, 0.43f, 0.45f);
+		const FLinearColor Red(0.52f, 0.08f, 0.05f);
+		// The bench along the back wall, a shelf under it, a vice at its end.
+		Span(Out, Bench, FVector(Back, -960, 84), FVector(Back + 72, -440, 92));
+		for (const double Y : { -950.0, -700.0, -450.0 })
+		{
+			Span(Out, Bench, FVector(Back + 60, Y - 4, 0), FVector(Back + 68, Y + 4, 84), false);
+			Span(Out, Bench, FVector(Back + 2, Y - 4, 0), FVector(Back + 10, Y + 4, 84), false);
+		}
+		Span(Out, Bench, FVector(Back, -960, 24), FVector(Back + 70, -440, 28), false);
+		Span(Out, Iron, FVector(Back + 58, -500, 92), FVector(Back + 80, -470, 112), false);
+		Span(Out, Iron, FVector(Back + 78, -506, 98), FVector(Back + 84, -464, 106), false);
+		// The pegboard and its tools: spanners, a hammer, a saw.
+		Span(Out, Peg, FVector(Back, -940, 110), FVector(Back + 2, -460, 210), false);
+		for (int32 i = 0; i < 7; ++i)
+		{
+			const double Y = -900.0 + i * 30.0;
+			const double Long = 22.0 + i * 3.0;
+			Span(Out, Steel, FVector(Back + 2, Y - 1.5, 180 - Long), FVector(Back + 4, Y + 1.5, 180), false);
+		}
+		Span(Out, Bench, FVector(Back + 2, -660, 150), FVector(Back + 5, -656, 185), false);
+		Span(Out, Iron, FVector(Back + 2, -672, 180), FVector(Back + 7, -644, 190), false);
+		Span(Out, Steel, FVector(Back + 2, -600, 140), FVector(Back + 3, -520, 170), false);
+		// On the bench: a red tool box, an oil can, a lamp over it all.
+		Span(Out, Red, FVector(Back + 14, -900, 92), FVector(Back + 44, -830, 116), false);
+		Add(Out, MarketModel::Cylinder, Steel, FVector(Back + 40, -560, 102), FVector(12, 12, 20), 0.0, false);
+		Add(Out, MarketModel::Cone, Steel, FVector(Back + 40, -560, 118), FVector(6, 6, 14), 0.0, false);
+		Rod(Out, Iron, FVector(Back + 50, -700, GalleryZ - 40), FVector(Back + 50, -700, 220), 1.5);
+		Add(Out, MarketModel::Cone, IronGreen, FVector(Back + 50, -700, 212), FVector(36, 36, 18), 0.0, false);
+		Lamps.Add({ FVector(Back + 50, -700, 205), 450.f });
+		// Tyres stacked by the stair, an oil drum, a creeper board on the floor.
+		for (int32 i = 0; i < 3; ++i)
+		{
+			Add(Out, MarketModel::Cylinder, Tyre, FVector(-3420, -1060, 12 + i * 22.0), FVector(74, 74, 20));
+		}
+		Add(Out, MarketModel::Cylinder, Red, FVector(-3290, -1060, 45), FVector(58, 58, 90));
+		Span(Out, Bench, FVector(-3330, -560, 6), FVector(-3230, -510, 12), false);
+		// The coat hooks on the back wall.
+		Span(Out, Wood, FVector(Back, -380, 172), FVector(Back + 4, -200, 182), false);
+		for (const double Y : { -340.0, -250.0 })
+		{
+			Span(Out, Brass, FVector(Back + 4, Y - 2, 174), FVector(Back + 14, Y + 2, 178), false);
+		}
+		if (!bOveralls)
+		{
+			return;
+		}
+		// The overalls hanging from a hook: body, sleeves, legs, and the
+		// hall pass clipped to the breast pocket (a white card, red band).
+		const PersonKit::FOutfit Blue = Gaspar();
+		const double Front = Back + 14;
+		Span(Out, Blue.Coat, FVector(Back + 4, -372, 104), FVector(Front, -308, 172), false);
+		Span(Out, Blue.Coat, FVector(Back + 4, -386, 112), FVector(Front - 2, -372, 168), false);
+		Span(Out, Blue.Coat, FVector(Back + 4, -308, 112), FVector(Front - 2, -294, 168), false);
+		Span(Out, Blue.Coat, FVector(Back + 4, -368, 40), FVector(Front - 1, -342, 106), false);
+		Span(Out, Blue.Coat, FVector(Back + 4, -338, 40), FVector(Front - 1, -312, 106), false);
+		Span(Out, Blue.Belt, FVector(Back + 4, -372, 104), FVector(Front + 1, -308, 109), false);
+		Span(Out, Paper, FVector(Front, -360, 144), FVector(Front + 1, -342, 160), false);
+		Span(Out, Flag, FVector(Front + 1, -360, 155), FVector(Front + 1.5, -342, 158), false);
+		// A second pair, worn out, on the other hook (so the hook is not bare once his go).
+		Span(Out, FLinearColor(0.20f, 0.22f, 0.26f), FVector(Back + 4, -280, 120), FVector(Front - 3, -222, 172), false);
+	}
+
+	/**
+	 * The glass doors after the SSK came through them: the bronze frames,
+	 * jagged glass left in their corners, and shards strewn out on the
+	 * steps and the pavement before them (Seed varies the breaks).
+	 */
+	inline void BuildBrokenDoors(TArray<FShape>& Out, uint32 Seed)
+	{
+		using namespace Colors;
+		uint32 State = Seed * 2654435761u + 12345u;
+		auto Next = [&State]() { State = State * 1664525u + 1013904223u; return static_cast<double>(State >> 8) / 16777216.0; };
+		const FLinearColor Shard(0.30f, 0.36f, 0.38f);
+		for (const double Side : { -1.0, 1.0 })
+		{
+			const double A = Side * 4.0;
+			const double B = Side * DoorHalf;
+			Span(Out, Bronze, FVector(-14, A, 0), FVector(-6, B, 24), false);
+			Span(Out, Bronze, FVector(-14, A, DoorTop - 12), FVector(-6, B, DoorTop), false);
+			for (const double Y : { A, B })
+			{
+				Span(Out, Bronze, FVector(-14, Y - 5, 0), FVector(-6, Y + 5, DoorTop), false);
+			}
+			// Jagged bits left in the corners of each leaf.
+			for (int32 k = 0; k < 4; ++k)
+			{
+				const bool bBottom = k < 2;
+				const double Y = (k % 2 == 0) ? A + Side * 6.0 : B - Side * 6.0;
+				const double Z = bBottom ? 26.0 : DoorTop - 14.0;
+				const int32 Bits = 2 + static_cast<int32>(Next() * 3.0);
+				for (int32 b = 0; b < Bits; ++b)
+				{
+					const double Long = 20.0 + Next() * (bBottom ? 70.0 : 40.0);
+					const double Wide = 8.0 + Next() * 14.0;
+					const double Tilt = (Next() - 0.5) * 70.0;
+					const double Along = Y + ((k % 2 == 0) ? Side : -Side) * (Wide * 0.5 + Next() * 30.0);
+					Add(Out, MarketModel::Cube, Glass, FVector(-10, Along, Z + (bBottom ? Long * 0.4 : -Long * 0.4)), FVector(2, Wide, Long), 0.0, false, 0.0, Tilt);
+				}
+			}
+		}
+		// The shards on the ground, thicker near the doors, out over the steps.
+		for (int32 i = 0; i < 90; ++i)
+		{
+			const double Away = 20.0 + FMath::Pow(Next(), 1.6) * 520.0;
+			const double Across = (Next() - 0.5) * (2.0 * DoorHalf + Away * 0.8);
+			const double Size = 4.0 + Next() * 12.0;
+			Add(Out, MarketModel::Cube, Next() < 0.5 ? Shard : Glass, FVector(Away, Across, 1.0), FVector(Size, Size * (0.4 + Next() * 0.6), 0.8), Next() * 180.0, false);
+		}
+		// One leaf's push bar torn off and lying on the steps.
+		Add(Out, MarketModel::Cube, Brass, FVector(160, 60, 3), FVector(4, DoorHalf - 60.0, 6), 12.0, false);
 	}
 
 	/** Everything of the hall but the glass doors. */

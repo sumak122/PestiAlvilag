@@ -1740,7 +1740,7 @@ private:
 		const bool bEnglish = PestiSettings::English();
 		const TArray<FPestiMenuRow> List = Shown.Rows();
 		// Rows close up a little when the list grows past act 1's eight.
-		const float RowStep = FPestiMenu::MissionCount > 8 ? 58.f : 70.f;
+		const float RowStep = FPestiMenu::MissionCount > 10 ? 47.f : (FPestiMenu::MissionCount > 8 ? 58.f : 70.f);
 		const float W = 1000.f;
 		const float H = 130.f + RowStep * FPestiMenu::MissionCount + 70.f;
 		const float X = CentreX - W * 0.5f;

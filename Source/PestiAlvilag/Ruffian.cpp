@@ -88,6 +88,8 @@ FString ARuffian::GetSpeakerName() const
 		return TEXT("Rend\u0151r");
 	case ERuffian::Hired:
 		return TEXT("Ver\u0151leg\u00e9ny");
+	case ERuffian::BoxMedve:
+		return TEXT("K\u0151b\u00e1nyai Medve");
 	default:
 		return TEXT("Bika");
 	}
@@ -140,6 +142,9 @@ float ARuffian::GetMaxHealth() const
 	// Hired toughs: like mission 4's.
 	case ERuffian::Hired:
 		return 45.f;
+	// The bear takes a lot of beating.
+	case ERuffian::BoxMedve:
+		return 90.f;
 	default:
 		return 60.f;
 	}
@@ -201,6 +206,8 @@ float ARuffian::GetVoicePitch() const
 		return 98.f;
 	case ERuffian::Hired:
 		return 104.f;
+	case ERuffian::BoxMedve:
+		return 96.f;
 	default:
 		return 142.f;
 	}
@@ -217,6 +224,8 @@ float ARuffian::GetBlowStrength() const
 		return 1.35f;
 	case ERuffian::BoxVasoklu:
 		return 1.25f;
+	case ERuffian::BoxMedve:
+		return 1.3f;
 	case ERuffian::Passerby:
 		return 0.8f;
 	// The truncheon.
@@ -250,6 +259,8 @@ PersonKit::FOutfit ARuffian::GetDress() const
 		return BoxingYardModel::Rival(3);
 	case ERuffian::BoxVasoklu:
 		return BoxingYardModel::Rival(4);
+	case ERuffian::BoxMedve:
+		return BoxingYardModel::Medve();
 	case ERuffian::Passerby:
 	case ERuffian::Constable:
 	case ERuffian::Hired:

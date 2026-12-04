@@ -47,7 +47,9 @@ enum class ERuffian : uint8
 	// A constable who fights the player (AStreetFights::BeginConstable): his uniform in StreetDress, the truncheon in his fist.
 	Constable,
 	// A hired tough (Dzsoki's missions): dressed as given in StreetDress.
-	Hired
+	Hired,
+	// The car show chain's bout in Bandi's ring: the Kőbányai Medve.
+	BoxMedve
 };
 
 UCLASS()

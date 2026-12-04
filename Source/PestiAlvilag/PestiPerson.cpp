@@ -23,6 +23,7 @@
 #include "FireTruck.h"
 #include "PersonModel.h"
 #include "TailorModel.h"
+#include "CarShowModel.h"
 #include "PestiAlvilagGameModeBase.h"
 #include "PestiCar.h"
 #include "ProceduralMeshComponent.h"
@@ -931,6 +932,11 @@ PersonKit::FOutfit APestiPerson::GetDress() const
 	if (Game && Game->HasSuit())
 	{
 		Outfit = TailorModel::Suit(Outfit);
+	}
+	// Gáspár's overalls over everything on the car show's night.
+	if (Game && Game->InOveralls())
+	{
+		Outfit = CarShowModel::Overalls(Outfit);
 	}
 	return Outfit;
 }
