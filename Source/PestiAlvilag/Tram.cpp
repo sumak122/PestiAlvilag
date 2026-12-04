@@ -38,6 +38,10 @@ namespace Tram
 	constexpr float MaxTurnaround = 15.f;
 	// Room the tram needs at the start of its route to come back in (cm).
 	constexpr float StartRoom = 1500.f;
+	// Since the map reached the Danube some routes end in the streets (at
+	// Astoria): a tram comes into service and goes out of it only this far
+	// from the camera (cm), else it waits at its end.
+	constexpr double UnseenRange = 15000.0;
 	// People getting on and off stand this far out from the side (cm).
 	constexpr double StepOut = 60.0;
 	// Trams are heard within this distance of the camera (cm), fall silent
@@ -408,6 +412,16 @@ void ATram::Tick(float DeltaSeconds)
 	CurrentSpeed = FMath::FInterpConstantTo(CurrentSpeed, WantedSpeed, DeltaSeconds, Rate);
 	Distance += CurrentSpeed * DeltaSeconds;
 
+	if (Distance >= Route.Length && IsNearCamera(GetActorLocation()))
+	{
+		// At the end of its line in plain sight: wait there.
+		Distance = Route.Length - 1.f;
+		CurrentSpeed = 0.f;
+		SoundPull = 0.f;
+		SoundBrake = 0.f;
+		PlaceOnTrack();
+		return;
+	}
 	if (Distance >= Route.Length)
 	{
 		// Gone off the edge of the map.
@@ -546,7 +560,13 @@ void ATram::SetInService(bool bInService)
 bool ATram::IsStartClear() const
 {
 	const FVector Start = Manager->GetTramRoute(RouteIndex).LocationAt(0.f);
-	return Manager->IsAreaClear(Start, Tram::StartRoom, this);
+	return Manager->IsAreaClear(Start, Tram::StartRoom, this) && !IsNearCamera(Start);
+}
+
+bool ATram::IsNearCamera(const FVector& At) const
+{
+	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	return Camera && FVector::Dist(Camera->GetCameraLocation(), At) < Tram::UnseenRange;
 }
 
 void ATram::UpdateInsideLight()

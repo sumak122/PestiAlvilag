@@ -17,11 +17,23 @@ Turns an OpenStreetMap export into the JSON that the `AOsmGraybox` actor
   track's infield and the gallop course (`east_1932`); the game builds the
   track itself (TrotTrackModel.h).
 
+- `source/west_strip.osm` is the strip west of it out to the Danube (the
+  Belváros, Lánchíd to the Közraktárak), cut by `west_strip.py` from raw
+  downloads of 2026-12-04: bridges, the lower quay's roads, small roofs and
+  kiosks go; houses built after 1932 become plain houses of the default
+  height. It also hands over the Pest and Buda banks, from which
+  `osm_to_graybox.py` (pest_quay) makes the areas `land` (the ground, the
+  map's box less the river), `water`, `quay` (the lower quay, 26 m wide) and
+  `buda`, and `quay_lines` (the upper quay wall's foot, the water edge and
+  the ramps, in cm along the wall) for the game's ADanubeQuay.
+
 To regenerate:
 
 ```
 pip install -r requirements.txt
-python osm_to_graybox.py source/blaha_test_area.osm source/east_strip.osm ../../Data/OsmGraybox/blaha_test_area.json
+python osm_to_graybox.py source/blaha_test_area.osm source/east_strip.osm source/west_strip.osm ../../Data/OsmGraybox/blaha_test_area.json
+python street_furniture.py ../../Data/OsmGraybox/blaha_test_area.json ../../Data/OsmGraybox/street_furniture.json
+python city_details.py ../../Data/OsmGraybox/blaha_test_area.json ../../Data/OsmGraybox/street_furniture.json ../../Data/OsmGraybox/city_details.json
 ```
 
 Then press **Rebuild** on the OsmGraybox actor in the editor.

@@ -11,6 +11,7 @@
 #include "StartRingComponent.h"
 #include "Cafe.h"
 #include "CityDetails.h"
+#include "DanubeQuay.h"
 #include "SoundSpots.h"
 #include "GarayModel.h"
 #include "GarayYard.h"
@@ -585,6 +586,12 @@ void APestiAlvilagGameModeBase::SpawnLandmarks()
 	if (!TActorIterator<ACityDetails>(GetWorld()))
 	{
 		GetWorld()->SpawnActor<ACityDetails>(ACityDetails::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
+	}
+
+	// And the Danube quay at the map's west end: parapet, ramps, bollards.
+	if (!TActorIterator<ADanubeQuay>(GetWorld()))
+	{
+		GetWorld()->SpawnActor<ADanubeQuay>(ADanubeQuay::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
 	}
 
 	// And Garay utca 13: Hermann's shop and Schwimmer's timber yard (mission 5).
