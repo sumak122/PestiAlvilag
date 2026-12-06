@@ -69,6 +69,8 @@ namespace TestSpawnPlace
 		{ TEXT("Keleti p\u00e1lyaudvar"), TEXT("Keleti station"), 104000.0, -47000.0 },
 		{ TEXT("Kerepesi temet\u0151"), TEXT("Kerepesi cemetery"), 128000.0, 12000.0 },
 		{ TEXT("New York palota"), TEXT("New York palace"), 10500.0, -24500.0 },
+		{ TEXT("Astoria"), TEXT("Astoria"), -78500.0, 22000.0 },
+		{ TEXT("Duna-part, Vigad\u00f3"), TEXT("Danube quay, Vigad\u00f3"), -167500.0, 2500.0 },
 	};
 	constexpr int32 NumSquares = static_cast<int32>(UE_ARRAY_COUNT(Squares));
 

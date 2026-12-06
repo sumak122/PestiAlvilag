@@ -177,6 +177,8 @@ private:
 	void HitPlayerInTheWay();
 	void SetInService(bool bInService);
 	bool IsStartClear() const;
+	/** Whether At is close enough to the camera for a tram there to be seen. */
+	bool IsNearCamera(const FVector& At) const;
 	/** At night, near the camera: a lamp lighting the saloon. */
 	void UpdateInsideLight();
 	/** Rings the bell at someone standing on the rails ahead. */

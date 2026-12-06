@@ -41,6 +41,11 @@ namespace OsmGraybox
 		TramRail,
 		Kerbs,
 		Roofs,
+		/** The Danube quay (map data "quay", "water"): the lower quay's setts, its stone walls, the water, and unseen walls that keep walkers out of the river. */
+		Quay,
+		QuayWall,
+		Water,
+		WaterStop,
 		FirstWalls
 	};
 
@@ -75,6 +80,14 @@ namespace OsmGraybox
 	// The tram tracks' edge stones and rail grooves, then the rail heads on top.
 	constexpr double TrackDetailZ = 14.0;
 	constexpr double RailHeadZ = 16.0;
+	// The lower quay (alsó rakpart) under the upper quay's wall, and the
+	// Danube's water under that. QuayModel.h keeps the same heights.
+	constexpr double QuayZ = -600.0;
+	constexpr double WaterZ = -850.0;
+	// The unseen walls round the water stand this high over the lower quay.
+	constexpr double WaterStopHeight = 300.0;
+	const FLinearColor QuayWallColor(0.42f, 0.40f, 0.36f);
+	const FLinearColor WaterColor(0.035f, 0.055f, 0.055f);
 
 	// Bump when the mesh layout changes, so levels saved with an older mesh rebuild it.
 	// 2: picture coordinates (UVs) and tangents for the pack materials.
@@ -90,7 +103,8 @@ namespace OsmGraybox
 	// 12: the seminary's, the OTI palace's and the two hotels' dressed walls lose their plain facades.
 	// 13: the OTI palace's wall against the house on Dologház utca gets its plain facade back.
 	// 15: three through houses: archways cut from their yards to the next street (city_details.json).
-	constexpr int32 MeshVersion = 15;
+	// 16: the map grows west to the Danube: ground from "land", the lower quay, its walls and the water.
+	constexpr int32 MeshVersion = 16;
 
 	/** The city details' data, next to the map data (Tools/OsmGraybox/city_details.py). */
 	const TCHAR* const DetailsFile = TEXT("city_details.json");
@@ -686,6 +700,12 @@ void AOsmGraybox::ApplyPackMaterials()
 	{
 		Mesh->SetMaterial(Roofs, RoofMaterial);
 	}
+	// The quay walls: the pack's stone blocks in a grey granite tint.
+	const FLinearColor QuayTint = PackTint(QuayWallColor);
+	if (UMaterialInstanceDynamic* QuayMaterial = MakePackMaterial(TEXT("EustacheWall"), this, PackTileSize, &QuayTint))
+	{
+		Mesh->SetMaterial(QuayWall, QuayMaterial);
+	}
 	// Each plaster colour gets the pack's stone blocks on the ground floor and
 	// smooth plaster above, both tinted to that colour.
 	static const TCHAR* const BlockNames[] = { TEXT("DifferentWall"), TEXT("DifferentWall2"), TEXT("EustacheWall") };
@@ -745,9 +765,20 @@ bool AOsmGraybox::Build()
 	TArray<TArray<FVector2D>> Rings;
 	TArray<int32> Triangles;
 
-	// Ground: one rectangle over the whole map area.
+	// Ground: the map data's "land" (the map's strips less the river), or
+	// else one rectangle over the whole map area.
+	const TArray<TSharedPtr<FJsonValue>>* Areas = nullptr;
+	bool bHasLand = false;
+	if (Root->TryGetArrayField(TEXT("areas"), Areas))
+	{
+		for (const TSharedPtr<FJsonValue>& AreaValue : *Areas)
+		{
+			const TSharedPtr<FJsonObject>& Area = AreaValue->AsObject();
+			bHasLand |= Area.IsValid() && Area->GetStringField(TEXT("layer")) == TEXT("land");
+		}
+	}
 	const TSharedPtr<FJsonObject>* Bounds = nullptr;
-	if (Root->TryGetObjectField(TEXT("bounds"), Bounds))
+	if (!bHasLand && Root->TryGetObjectField(TEXT("bounds"), Bounds))
 	{
 		const double MinX = (*Bounds)->GetNumberField(TEXT("minX"));
 		const double MinY = (*Bounds)->GetNumberField(TEXT("minY"));
@@ -778,10 +809,13 @@ bool AOsmGraybox::Build()
 		{ TEXT("tram_edge"), TramEdge, TrackDetailZ },
 		{ TEXT("tram_groove"), TramGroove, TrackDetailZ },
 		{ TEXT("tram_rail"), TramRail, RailHeadZ },
+		{ TEXT("land"), Ground, GroundZ },
+		{ TEXT("buda"), Ground, GroundZ },
+		{ TEXT("quay"), Quay, QuayZ },
+		{ TEXT("water"), Water, WaterZ },
 	};
 
-	const TArray<TSharedPtr<FJsonValue>>* Areas = nullptr;
-	if (Root->TryGetArrayField(TEXT("areas"), Areas))
+	if (Areas)
 	{
 		for (const TSharedPtr<FJsonValue>& AreaValue : *Areas)
 		{
@@ -813,6 +847,24 @@ bool AOsmGraybox::Build()
 					if (MatchedLayer->Section == Road)
 					{
 						AddKerbs(Sections[Kerbs], Rings, bFlipFaces);
+					}
+					// The river's banks: the upper quay's wall down to the lower
+					// quay, the lower quay's edge and the Buda bank down to the
+					// water, each facing out of its own ground.
+					const bool bBuda = LayerName == TEXT("buda");
+					if (LayerName == TEXT("land"))
+					{
+						AddWalls(Sections[QuayWall], Sections[QuayWall], Rings, QuayZ, GroundZ, QuayZ, bFlipFaces);
+					}
+					else if (MatchedLayer->Section == Quay || bBuda)
+					{
+						AddWalls(Sections[QuayWall], Sections[QuayWall], Rings, WaterZ - 50.0, bBuda ? GroundZ : QuayZ, WaterZ, bFlipFaces);
+					}
+					else if (MatchedLayer->Section == Water)
+					{
+						// Both ways round, so nothing slips through from either side.
+						AddWalls(Sections[WaterStop], Sections[WaterStop], Rings, WaterZ - 100.0, QuayZ + WaterStopHeight, WaterZ, bFlipFaces);
+						AddWalls(Sections[WaterStop], Sections[WaterStop], Rings, WaterZ - 100.0, QuayZ + WaterStopHeight, WaterZ, !bFlipFaces);
 					}
 				}
 			}
@@ -849,7 +901,8 @@ bool AOsmGraybox::Build()
 	}
 
 	TArray<FLinearColor> Colors = { GroundColor, RoadColor, PlazaColor, ParkColor, TramColor, RailColor,
-		TrackEdgeColor, RailGrooveColor, RailHeadColor, KerbColor, RoofColor };
+		TrackEdgeColor, RailGrooveColor, RailHeadColor, KerbColor, RoofColor,
+		FLinearColor(0.20f, 0.19f, 0.17f), QuayWallColor, WaterColor, FLinearColor::Black };
 	// Ground floor walls, then the same colours again for the floors above.
 	for (int32 i = 0; i < 2 * NumWallColors; ++i)
 	{
@@ -865,7 +918,13 @@ bool AOsmGraybox::Build()
 		}
 		// Kerbs are only a picture; walking and driving over them stays smooth.
 		Mesh->CreateMeshSection_LinearColor(i, Section.Vertices, Section.Triangles, Section.Normals,
-			Section.UVs, TArray<FLinearColor>(), Section.Tangents, bCreateCollision && i != Kerbs);
+			Section.UVs, TArray<FLinearColor>(), Section.Tangents, bCreateCollision && i != Kerbs && i != Water);
+		if (i == WaterStop)
+		{
+			// Only felt, never seen.
+			Mesh->SetMeshSectionVisible(i, false);
+			continue;
+		}
 
 		// Stone, slabs and grass where there's a picture for it, plain colour otherwise.
 		UMaterialInstanceDynamic* Material = nullptr;
@@ -874,7 +933,8 @@ bool AOsmGraybox::Build()
 			switch (i)
 			{
 			case Ground: Material = GroundSurfaces::Make(SurfaceModel::EKind::Slabs, this); break;
-			case Road: Material = GroundSurfaces::Make(SurfaceModel::EKind::Setts, this); break;
+			case Road:
+			case Quay: Material = GroundSurfaces::Make(SurfaceModel::EKind::Setts, this); break;
 			case Plaza:
 			case Tram: Material = GroundSurfaces::Make(SurfaceModel::EKind::BigSetts, this); break;
 			case Park: Material = GroundSurfaces::Make(SurfaceModel::EKind::Grass, this); break;

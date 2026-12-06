@@ -17,7 +17,7 @@ namespace PestiMapBake
 	const TCHAR* const DetailsFile = TEXT("Data/OsmGraybox/city_details.json");
 	const TCHAR* const FurnitureFile = TEXT("Data/OsmGraybox/street_furniture.json");
 
-	// The picture is this many pixels square (about 44 cm a pixel).
+	// The picture is this many pixels square (about a metre a pixel since the map reached the Danube).
 	constexpr int32 Size = 4096;
 
 	// The printed plan's inks.
@@ -31,6 +31,9 @@ namespace PestiMapBake
 	const FColor LandmarkEdge(212, 176, 104);
 	const FColor Tram(150, 62, 48);
 	const FColor Rail(78, 70, 58);
+	// The Danube and the lower quay along it.
+	const FColor Water(46, 66, 74);
+	const FColor Quay(120, 108, 84);
 	const FColor PathInk(176, 160, 118);
 	const FColor Tree(52, 66, 34);
 	const FColor Hedge(44, 58, 30);
@@ -496,7 +499,7 @@ namespace PestiMapBake
 				}
 				const FString Layer = Area->GetStringField(TEXT("layer"));
 				const FColor* Color = Layer == TEXT("road") ? &Road : Layer == TEXT("plaza") ? &Plaza : Layer == TEXT("park") ? &Park
-					: Layer == TEXT("rail") ? &Rail : nullptr;
+					: Layer == TEXT("rail") ? &Rail : Layer == TEXT("water") ? &Water : Layer == TEXT("quay") ? &Quay : nullptr;
 				const TArray<TSharedPtr<FJsonValue>>* Shapes = nullptr;
 				if (Color && Area->TryGetArrayField(TEXT("polygons"), Shapes))
 				{

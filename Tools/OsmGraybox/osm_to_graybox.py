@@ -135,7 +135,25 @@ EAST_DROP_WAYS = {
 }
 # Streets named differently in 1932: today's name -> the 1932 one; an empty
 # name leaves the street unnamed (its 1932 name is not known).
-RENAMED_1932 = {"Dózsa György út": "Aréna út", "Asztalos Sándor út": ""}
+RENAMED_1932 = {
+    "Dózsa György út": "Aréna út", "Asztalos Sándor út": "",
+    # The west strip (west_strip.py): the Belváros and the quay.
+    "Bajcsy-Zsilinszky út": "Vilmos császár út",
+    "Szabad sajtó út": "Eskü út",
+    "Március 15. tér": "Eskü tér",
+    "Belgrád rakpart": "Ferenc József rakpart",
+    "Apáczai Csere János utca": "Mária Valéria utca",
+    "Széchenyi István tér": "Ferenc József tér",
+    "Bródy Sándor utca": "Sándor utca",
+    "Puskin utca": "Esterházy utca",
+    "József Attila utca": "Fürdő utca",
+    # Named after 1932, or opened later (the Madách houses, 1937-40).
+    "Pollack Mihály tér": "", "Kéthly Anna tér": "", "Herzl Tivadar tér": "",
+    "Pilinszky János köz": "", "Madách Imre út": "", "Madách Imre tér": "",
+    "Szabó Ervin tér": "", "Kamermayer Károly tér": "", "Szomory Dezső tér": "",
+    "Bárczy István utca": "", "Széchenyi lánchíd": "Lánchíd", "A udvar": "", "B udvar": "", "C udvar": "",
+    "D udvar": "", "E udvar": "", "F udvar": "",
+}
 
 # The 1932 things in the east strip that today's map has lost, in map metres
 # (x east, y north). The Kerepesi út trotting track: a stadium-shaped oval
@@ -161,6 +179,72 @@ EAST_HOUSES = [
     ("jockeys-2", [(2044, 100), (2060, 100), (2060, 111), (2044, 111)], 1),
     ("jockeys-3", [(2070, 100), (2086, 100), (2086, 111), (2070, 111)], 1),
 ]
+
+
+# The Pest Danube quay in the west strip (west_strip.py hands over the bank,
+# tagged pesti:bank). Between the water and the upper quay's wall runs the
+# lower quay (alsó rakpart), a cobbled working quay for barges; the game
+# lowers it and builds its walls, ramps and the water (ADanubeQuay).
+LOWER_QUAY_WIDTH = 26.0
+# Ramps down from the upper quay to the lower one, where 1932 photos show
+# them: by the Vigadó, by Eskü tér, by the Fővámház and by the Közraktárak.
+# Each starts at the wall nearest this point (lat, lon) and runs south.
+QUAY_RAMPS = [(47.4965, 19.0488), (47.4925, 19.0512), (47.4872, 19.0565), (47.4850, 19.0596)]
+
+
+def pest_quay(ways, nodes, proj, clip):
+    """The river (between the Pest and Buda banks), the lower quay and the
+    Buda side as polygons, plus the two Pest edge lines (water edge and the
+    foot of the upper quay wall) in Unreal cm, north to south. None when no
+    bank was handed over."""
+    bank = next((w for w in ways.values() if w["tags"].get("pesti:bank") == "pest"), None)
+    if bank is None:
+        return None
+    pts = way_coords(bank, nodes, proj)
+    if pts[0][1] < pts[-1][1]:
+        pts.reverse()
+    line = LineString(pts).simplify(0.5)
+    # The Buda bank, chained south to north from its ways.
+    pieces = [way_coords(w, nodes, proj) for w in ways.values() if w["tags"].get("pesti:bank") == "buda"]
+    pieces = [p if p[0][1] < p[-1][1] else p[::-1] for p in pieces if len(p) >= 2]
+    buda = [pt for p in sorted(pieces, key=lambda p: p[0][1]) for pt in p]
+    if len(buda) < 2:
+        return None
+    # Run both banks on past the strip so the water fills it from edge to edge.
+    north, south = clip.bounds[3] + 200.0, clip.bounds[1] - 200.0
+    pest_line = [(line.coords[0][0], north)] + list(line.coords) + [(line.coords[-1][0], south)]
+    buda_line = [(buda[0][0], south)] + buda + [(buda[-1][0], north)]
+    water = Polygon(pest_line + buda_line).buffer(0)
+    west = clip.bounds[0] - 100.0
+    buda_side = Polygon(buda_line + [(west, north), (west, south)]).buffer(0).difference(water)
+    quay = water.buffer(LOWER_QUAY_WIDTH, join_style="round").difference(water).difference(buda_side.buffer(1.0))
+    wall = line.parallel_offset(LOWER_QUAY_WIDTH, "left", join_style="round")
+    if wall.geom_type != "LineString":
+        wall = max(wall.geoms, key=lambda g: g.length)
+    if wall.coords[0][1] < wall.coords[-1][1]:
+        wall = LineString(list(wall.coords)[::-1])
+
+    def edge(ls):
+        part = ls.intersection(clip)
+        parts = [g for g in getattr(part, "geoms", [part]) if isinstance(g, LineString) and len(g.coords) >= 2]
+        if not parts:
+            return []
+        best = max(parts, key=lambda g: g.length).simplify(0.3)
+        return [c for x, y in best.coords for c in to_ue(x, y)]
+
+    wall_ue = edge(wall)
+    ramps = []
+    if wall_ue:
+        wall_line = LineString([(wall_ue[i], wall_ue[i + 1]) for i in range(0, len(wall_ue), 2)])
+        for lat, lon in QUAY_RAMPS:
+            ramps.append(round(wall_line.project(Point(to_ue(*proj.to_metres(lat, lon))))))
+
+    return {
+        "water": water.intersection(clip),
+        "quay": quay.intersection(clip),
+        "buda": buda_side.intersection(clip),
+        "lines": {"water": edge(line), "wall": wall_ue, "ramps": ramps},
+    }
 
 
 def east_1932():
@@ -831,7 +915,8 @@ def convert(osm_paths, origin):
         nodes.update(more_nodes)
         for wid, way in more_ways.items():
             ways.setdefault(wid, way)
-        relations += more_relations
+        known = {r["id"] for r in relations}
+        relations += [r for r in more_relations if r["id"] not in known]
         minlat, minlon = min(minlat, more_bounds[0]), min(minlon, more_bounds[1])
         maxlat, maxlon = max(maxlat, more_bounds[2]), max(maxlon, more_bounds[3])
     for wid in EAST_DROP_WAYS:
@@ -850,6 +935,8 @@ def convert(osm_paths, origin):
     x0, y0 = proj.to_metres(minlat, minlon)
     x1, y1 = proj.to_metres(maxlat, maxlon)
     clip = box(x0, y0, x1, y1)
+    river = pest_quay(ways, nodes, proj, clip)
+    river_cut = unary_union([river["water"], river["quay"], river["buda"]]) if river else None
 
     buildings, roads, plazas, parks, trams, rails, centerlines = [], [], [], [], [], [], []
     tram_edges, tram_grooves, tram_rails = [], [], []
@@ -857,6 +944,8 @@ def convert(osm_paths, origin):
     carriageways, one_road = [], []
 
     def add_area(target, geom, tags):
+        if geom is not None and river_cut is not None and geom.intersects(river_cut):
+            geom = geom.difference(river_cut)
         for poly in polygons_of(geom.intersection(clip) if geom is not None else None):
             if poly.area > 1.0:
                 target.append((poly, tags))
@@ -1009,6 +1098,16 @@ def convert(osm_paths, origin):
 
     lanes = build_lanes(ways, nodes, proj, clip, walls)
 
+    # The ground: the whole map's box (like the one rectangle the game laid
+    # before the river came), less the river, the lower quay and Buda.
+    land = clip
+    if river_cut is not None:
+        land = land.difference(river_cut)
+    extra_areas = [{"layer": "land", "polygons": [r for r in (polygon_record(p) for p in polygons_of(land)) if r]}]
+    if river:
+        for name in ("water", "quay", "buda"):
+            extra_areas.append({"layer": name, "polygons": [r for r in (polygon_record(p) for p in polygons_of(river[name])) if r]})
+
     gx0, gy0 = to_ue(x0, y1)  # north-west corner becomes min X, min Y
     gx1, gy1 = to_ue(x1, y0)
     return {
@@ -1026,7 +1125,8 @@ def convert(osm_paths, origin):
             merged_layer("tram_edge", tram_edges),
             merged_layer("tram_groove", tram_grooves),
             merged_layer("tram_rail", tram_rails),
-        ],
+        ] + extra_areas,
+        "quay_lines": river["lines"] if river else {},
         "buildings": out_buildings,
         "landmarks": out_landmarks,
         "centerlines": centerlines,

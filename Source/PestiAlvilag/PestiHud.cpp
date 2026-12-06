@@ -242,6 +242,12 @@ namespace PestiHud
 		{ TEXT("R\u00d3ZS\u00c1K TERE"), 43300.0, -56500.0 },
 		{ TEXT("RABBIK\u00c9PZ\u0150"), -1700.0, 32700.0 },
 		{ TEXT("OTI"), 94600.0, 7700.0 },
+		{ TEXT("DUNA"), -178000.0, 60000.0 },
+		{ TEXT("ASTORIA"), -78500.0, 22000.0 },
+		{ TEXT("K\u00c1LVIN T\u00c9R"), -67500.0, 79300.0 },
+		{ TEXT("F\u0150V\u00c1M T\u00c9R"), -95500.0, 114000.0 },
+		{ TEXT("ERZS\u00c9BET T\u00c9R"), -130800.0, -14000.0 },
+		{ TEXT("FERENCIEK TERE"), -107900.0, 41300.0 },
 	};
 
 	/**
