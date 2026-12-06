@@ -117,6 +117,10 @@ namespace TestSpawnPlace
 		case EBody::Ssk: Hu = TEXT("Mercedes SSK"); En = TEXT("Mercedes SSK"); break;
 		case EBody::FordT: Hu = TEXT("Ford T"); En = TEXT("Ford Model T"); break;
 		case EBody::TownCar: Hu = TEXT("V\u00e1rosi kocsi"); En = TEXT("Town car"); break;
+		case EBody::Cabriolet: Hu = TEXT("Kabri\u00f3"); En = TEXT("Cabriolet"); break;
+		case EBody::American: Hu = TEXT("Amerikai nagyaut\u00f3"); En = TEXT("Big American saloon"); break;
+		case EBody::Pickup: Hu = TEXT("Plat\u00f3s kisteheraut\u00f3"); En = TEXT("Pickup truck"); break;
+		case EBody::Woody: Hu = TEXT("Fakarossz\u00e9ri\u00e1s kombi"); En = TEXT("Wooden estate car"); break;
 		default: Hu = TEXT("Aut\u00f3"); En = TEXT("Car"); break;
 		}
 	}

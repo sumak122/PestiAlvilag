@@ -42,11 +42,28 @@ namespace CarModel
 		Accent,
 		/** The wheel's spokes or disc. */
 		Spokes,
+		/** A second paint over the waist (two-tone cars, FStyle::UpperColor), the cabriolet's cloth hood, the wood of the woody and the pickup's load. */
+		Upper,
+		/** The white side walls of whitewall tyres. */
+		Whitewall,
 		PartCount
 	};
 
 	/** Balilla: the little two-door Fiat 508 Balilla (1932), upright, with a trunk on the back. Opel: the boxy two-door Opel 1.2 Liter (1931). Steyr: Dr. Halász's big four-door Steyr saloon (mission 7), also rare in traffic. Ssk: the black Mercedes-Benz SSK two-seater of the car show (never in traffic). */
-	enum class EBody : uint8 { Saloon, Tourer, Coupe, Limousine, Van, Balilla, Opel, Steyr, Ssk, FordT, TownCar, Count };
+	/** Cabriolet: a two-seat drophead with its cloth hood up or folded down. American: a big four-door saloon in the Chevrolet or Buick way, spare wheels in the wings. Pickup: a light truck with a cab and a low open bed (crates, sacks, churns or barrels). Woody: an estate car with a varnished wooden body, a country gentleman's or a hotel's. All four are made up, but of their time. */
+	enum class EBody : uint8 { Saloon, Tourer, Coupe, Limousine, Van, Balilla, Opel, Steyr, Ssk, FordT, TownCar, Cabriolet, American, Pickup, Woody, Count };
+
+	/** Extras a car may have (FStyle::Extras, flags): the same body looks different with them. */
+	constexpr uint8 ExtraTwoTone = 1;
+	constexpr uint8 ExtraWhitewall = 2;
+	constexpr uint8 ExtraSideSpares = 4;
+	constexpr uint8 ExtraRoofRack = 8;
+	constexpr uint8 ExtraVisor = 16;
+	constexpr uint8 ExtraTrunk = 32;
+	constexpr uint8 ExtraHoodUp = 64;
+
+	/** What a pickup carries in its bed (FStyle::BedLoad). */
+	enum class EBedLoad : uint8 { Empty, Crates, Sacks, Churns, Barrels, Count };
 	enum class EWheel : uint8 { Artillery, Wire, Disc, Count };
 
 	struct FStyle
@@ -61,6 +78,12 @@ namespace CarModel
 		bool bTaxi = false;
 		/** The police's blue glass lamp by the windscreen (the Accent colour). */
 		bool bPolice = false;
+		/** The two-tone car's upper paint, or the cabriolet's hood cloth. */
+		FLinearColor UpperColor = FLinearColor(0.012f, 0.012f, 0.012f);
+		/** Extra... flags. */
+		uint8 Extras = 0;
+		/** What a pickup carries. */
+		EBedLoad BedLoad = EBedLoad::Empty;
 	};
 
 	struct FPart
@@ -279,6 +302,50 @@ namespace CarModel
 			// The passengers' doors; the chauffeur has none.
 			L.DoorFront = -40.0;
 			L.DoorBack = -86.0;
+			break;
+		case EBody::Cabriolet:
+			// A two-seat drophead coupé: a short cockpit, a long boot.
+			L.FrontAxle = 118.0;
+			L.RearAxle = -110.0;
+			L.Nose = 172.0;
+			L.Tail = -176.0;
+			L.Cowl = 24.0;
+			L.RoofTop = 76.0;
+			L.Exhaust = FVector(-192.0, 38.0, -62.0);
+			L.DoorBack = -64.0;
+			break;
+		case EBody::American:
+			// Long, wide and heavy, about 4.6 m over the bumpers.
+			L.FrontAxle = 142.0;
+			L.RearAxle = -134.0;
+			L.Nose = 200.0;
+			L.Tail = -186.0;
+			L.Cowl = 34.0;
+			L.RoofTop = 82.0;
+			L.HalfWidth = 74.0;
+			L.SeatX = -34.0;
+			L.RearSeatX = -110.0;
+			L.RearDoorX = -72.0;
+			L.Exhaust = FVector(-226.0, 42.0, -62.0);
+			L.DoorBack = -40.0;
+			break;
+		case EBody::Pickup:
+			// The van's chassis: a cab for two, then the open bed.
+			L.FrontAxle = 128.0;
+			L.RearAxle = -126.0;
+			L.Nose = 184.0;
+			L.Tail = -206.0;
+			L.RoofTop = 80.0;
+			L.SeatX = -34.0;
+			L.Exhaust = FVector(-214.0, 44.0, -62.0);
+			L.DoorBack = -54.0;
+			break;
+		case EBody::Woody:
+			// The saloon's chassis with a long square wooden body to the back.
+			L.Tail = -206.0;
+			L.RoofTop = 84.0;
+			L.Exhaust = FVector(-222.0, 40.0, -62.0);
+			L.DoorBack = -45.0;
 			break;
 		default:
 			break;
@@ -824,6 +891,78 @@ namespace CarModel
 		B.Box(TailLamp, FVector(L.Cowl + 5.0, -52.0, Waist + 18.0), FVector(L.Cowl + 7.0, -44.0, Waist + 26.0));
 	}
 
+	/** A trunk on a rack at the back, against the body (Back), as on the limousine. */
+	inline void BuildTrunk(FBuilder& B, const FLayout& L, double Back)
+	{
+		const double Half = L.HalfWidth - 12.0;
+		B.SideOutline(Guards, { FVector2D(Back - 1.0, -50.0), FVector2D(Back - 1.0, Waist - 10.0), FVector2D(Back - 4.0, Waist - 6.0), FVector2D(Back - 26.0, Waist - 6.0),
+			FVector2D(Back - 29.0, Waist - 10.0), FVector2D(Back - 29.0, -50.0) }, -Half, Half);
+		B.Box(Chrome, FVector(Back - 30.0, -(Half + 1.0), Waist - 28.0), FVector(Back - 1.0, Half + 1.0, Waist - 26.0));
+		for (const double Y : { -0.6 * Half, 0.6 * Half })
+		{
+			B.Box(Leather, FVector(Back - 29.8, Y - 2.5, -49.0), FVector(Back - 28.8, Y + 2.5, Waist - 10.0));
+			B.Box(Chrome, FVector(Back - 30.4, Y - 3.0, Waist - 20.0), FVector(Back - 29.6, Y + 3.0, Waist - 16.0));
+		}
+		B.Box(Guards, FVector(Back - 31.0, -(Half + 2.0), -54.0), FVector(Back, Half + 2.0, -50.0));
+	}
+
+	/** Spare wheels standing in both front wings before the doors, At X; with a metal cover in the paint, or bare. */
+	inline void BuildSideSpares(FBuilder& B, const FLayout& L, double X, bool bCovered)
+	{
+		const double W = L.HalfWidth;
+		for (const double S : { -1.0, 1.0 })
+		{
+			const FVector At(X, S * (L.TrackY + 6.0), -26.0);
+			B.Ring(Rubber, At, WheelRadius - 1.0, 24.0, 13.0, 1, 18);
+			B.Cylinder(bCovered ? Paint : Spokes, At, 24.5, 8.0, 1, 18);
+			if (bCovered)
+			{
+				// The cover's chrome rim round the tyre's side.
+				B.Ring(Chrome, At + FVector(0.0, S * 6.2, 0.0), WheelRadius - 0.5, WheelRadius - 3.0, 1.4, 1, 18);
+				B.Cylinder(Paint, At + FVector(0.0, S * 6.0, 0.0), WheelRadius - 2.0, 1.6, 1, 18);
+			}
+			B.Cylinder(Chrome, At + FVector(0.0, S * 7.0, 0.0), 8.0, 2.0, 1, 12);
+			B.Box(Guards, FVector(At.X - 3.0, S > 0.0 ? W - 1.0 : -(L.TrackY + 1.0), At.Z - 2.0), FVector(At.X + 3.0, S > 0.0 ? L.TrackY + 1.0 : -(W - 1.0), At.Z + 2.0));
+		}
+	}
+
+	/** A sun visor over the windscreen, in the paint. */
+	inline void BuildVisor(FBuilder& B, const FLayout& L)
+	{
+		const double VisorX = L.Cowl - 16.0;
+		B.Box(Paint, FVector(VisorX - 4.0, -(L.HalfWidth - 3.0), L.RoofTop - 10.0), FVector(VisorX + 14.0, L.HalfWidth - 3.0, L.RoofTop - 8.0));
+	}
+
+	/** A chrome luggage rail on the roof with suitcases strapped on. */
+	inline void BuildRoofRack(FBuilder& B, const FLayout& L)
+	{
+		const double Front = L.Cowl - 30.0;
+		const double RackBack = FMath::Max(L.Tail + 60.0, L.RearAxle - 10.0);
+		const double Z = L.RoofTop + 4.0;
+		const double Half = L.HalfWidth - 10.0;
+		B.BarBothSides(Chrome, FVector(RackBack, Half, Z), FVector(Front, Half, Z), 1.6);
+		B.Bar(Chrome, FVector(Front, -Half, Z), FVector(Front, Half, Z), 1.6);
+		B.Bar(Chrome, FVector(RackBack, -Half, Z), FVector(RackBack, Half, Z), 1.6);
+		const double Mid = (Front + RackBack) * 0.5;
+		for (const double X : { Front - 4.0, Mid, RackBack + 4.0 })
+		{
+			B.BarBothSides(Chrome, FVector(X, Half, L.RoofTop - 1.0), FVector(X, Half, Z), 1.4);
+		}
+		for (double X = RackBack + 12.0; X < Front - 8.0; X += 18.0)
+		{
+			B.Bar(Guards, FVector(X, -Half, Z - 0.5), FVector(X, Half, Z - 0.5), 1.4);
+		}
+		// A big brown case in front, a black one and a smaller brown one behind, with straps and clasps.
+		B.Box(Leather, FVector(Mid + 2.0, -Half + 4.0, Z), FVector(Front - 8.0, Half - 8.0, Z + 20.0));
+		B.Box(Rubber, FVector(RackBack + 8.0, -Half + 6.0, Z), FVector(Mid - 4.0, -2.0, Z + 15.0));
+		B.Box(Leather, FVector(RackBack + 10.0, 2.0, Z), FVector(Mid - 8.0, Half - 6.0, Z + 12.0));
+		for (const double X : { Mid + 0.3 * (Front - Mid), Front - 0.3 * (Front - Mid) })
+		{
+			B.Box(Guards, FVector(X - 2.0, -Half + 3.4, Z - 0.5), FVector(X + 2.0, Half - 7.4, Z + 20.6));
+		}
+		B.Box(Chrome, FVector(Front - 7.6, -6.0, Z + 12.0), FVector(Front - 7.0, 6.0, Z + 15.0));
+	}
+
 	inline void BuildSaloon(FBuilder& B, const FLayout& L, const FStyle& Style)
 	{
 		BuildFront(B, L, 38.0);
@@ -831,8 +970,16 @@ namespace CarModel
 		BuildClosedBody(B, L, { FVector2D(L.Cowl, -44.0), FVector2D(L.Cowl, Waist), FVector2D(Back + 18.0, Waist), FVector2D(Back + 4.0, Waist - 14.0),
 			FVector2D(Back, Waist - 42.0), FVector2D(Back + 6.0, -44.0) }, Back + 20.0, Back + 46.0, { -45.0, -112.0 });
 		B.Box(Leather, FVector(-128.0, -62.0, Waist - 4.0), FVector(-120.0, 62.0, Waist + 16.0));
-		BuildRunningGear(B, L, Back);
-		BuildRearSpare(B, Back - 9.0, Waist - 32.0);
+		if ((Style.Extras & ExtraTrunk) && !Style.bTaxi && !Style.bPolice)
+		{
+			BuildTrunk(B, L, Back);
+			BuildRunningGear(B, L, Back - 28.0);
+		}
+		else
+		{
+			BuildRunningGear(B, L, Back);
+			BuildRearSpare(B, Back - 9.0, Waist - 32.0);
+		}
 		if (Style.bTaxi)
 		{
 			BuildTaxiMarks(B, L, Back + 14.0);
@@ -848,7 +995,7 @@ namespace CarModel
 		}
 	}
 
-	inline void BuildCoupe(FBuilder& B, const FLayout& L)
+	inline void BuildCoupe(FBuilder& B, const FLayout& L, const FStyle& Style)
 	{
 		BuildFront(B, L, 35.0);
 		const double Back = L.Tail;
@@ -858,8 +1005,16 @@ namespace CarModel
 		// Boot lid seam and handle.
 		B.Bar(Guards, FVector(-112.0, -40.0, Waist - 2.0), FVector(-112.0, 40.0, Waist - 2.0), 1.0);
 		B.Bar(Chrome, FVector(Back + 1.0, -8.0, Waist - 36.0), FVector(Back + 1.0, 8.0, Waist - 36.0), 2.0);
-		BuildRunningGear(B, L, Back);
-		BuildRearSpare(B, Back - 6.0, Waist - 46.0);
+		if (Style.Extras & ExtraTrunk)
+		{
+			BuildTrunk(B, L, Back);
+			BuildRunningGear(B, L, Back - 28.0);
+		}
+		else
+		{
+			BuildRunningGear(B, L, Back);
+			BuildRearSpare(B, Back - 6.0, Waist - 46.0);
+		}
 	}
 
 	inline void BuildLimousine(FBuilder& B, const FLayout& L, const FStyle& Style)
@@ -1859,13 +2014,376 @@ namespace CarModel
 		B.Ball(Rubber, FVector(L.Cowl - 6.0, W + 2.0, Waist - 4.0), 3.0, 1.0);
 	}
 
+	/** The open tub of a two-seater: the floor, thin sides to the waist and the dashboard, from DeckFront to the windscreen. */
+	inline void BuildCockpit(FBuilder& B, const FLayout& L, double DeckFront)
+	{
+		const double W = L.HalfWidth;
+		const double Floor = -40.0;
+		B.Box(Paint, FVector(DeckFront, -W, -44.0), FVector(L.Cowl, W, Floor));
+		B.BothSides(Paint, FVector(DeckFront, W - 4.0, Floor), FVector(L.Cowl, W, Waist));
+		B.Box(Paint, FVector(L.Cowl - 8.0, -W, Floor), FVector(L.Cowl, W, Waist));
+		B.BarBothSides(Leather, FVector(DeckFront, W - 2.0, Waist + 1.0), FVector(L.Cowl - 8.0, W - 2.0, Waist + 1.0), 4.0);
+		B.Box(Paint, FVector(L.Cowl - 14.0, -(W - 4.0), Waist - 16.0), FVector(L.Cowl - 8.0, W - 4.0, Waist));
+		for (const double Y : { -44.0, -26.0, 20.0 })
+		{
+			B.Cylinder(Chrome, FVector(L.Cowl - 14.5, Y, Waist - 8.0), 3.5, 1.0, 0, 10);
+		}
+		// The door's seam and handle.
+		B.BothSides(Guards, FVector(L.DoorBack - 0.6, W, -38.0), FVector(L.DoorBack + 0.6, W + 0.4, Waist - 2.0));
+		B.BothSides(Chrome, FVector(L.DoorBack + 4.0, W, Waist - 9.0), FVector(L.DoorBack + 11.0, W + 1.4, Waist - 7.0));
+	}
+
+	/** An open car's windscreen in a chrome frame, its foot at X, Tall high. */
+	inline void BuildOpenScreen(FBuilder& B, const FLayout& L, double X, double Tall)
+	{
+		const double W = L.HalfWidth;
+		B.Pane(Glass, FVector(X, -W + 8.0, Waist + 2.0), FVector(X, W - 8.0, Waist + 2.0), FVector(X - 6.0, W - 8.0, Waist + Tall), FVector(X - 6.0, -W + 8.0, Waist + Tall));
+		B.BarBothSides(Chrome, FVector(X, W - 7.0, Waist), FVector(X - 6.0, W - 7.0, Waist + Tall + 1.0), 2.5);
+		B.Bar(Chrome, FVector(X - 6.0, -W + 7.0, Waist + Tall + 1.0), FVector(X - 6.0, W - 7.0, Waist + Tall + 1.0), 2.5);
+		B.Bar(Chrome, FVector(X, -W + 7.0, Waist + 1.0), FVector(X, W - 7.0, Waist + 1.0), 2.5);
+	}
+
+	/**
+	 * A drophead coupé for two: the cockpit, a long sloping boot with the
+	 * spare on its back, and a cloth hood (Upper) either up, with glass side
+	 * windows and chrome landau irons on its quarters, or folded behind the seat.
+	 */
+	inline void BuildCabriolet(FBuilder& B, const FLayout& L, const FStyle& Style)
+	{
+		BuildFront(B, L, 35.0);
+		const double Back = L.Tail;
+		const double W = L.HalfWidth;
+		const double DeckFront = -72.0;
+		BuildCockpit(B, L, DeckFront);
+		// The deck and boot behind the seat (kept convex).
+		B.SideOutline(Paint, { FVector2D(DeckFront, -44.0), FVector2D(DeckFront, Waist), FVector2D(-118.0, Waist - 5.0), FVector2D(Back + 6.0, Waist - 26.0),
+			FVector2D(Back, Waist - 46.0), FVector2D(Back + 6.0, -44.0) }, -W, W);
+		B.Bar(Chrome, FVector(Back + 1.0, -8.0, Waist - 38.0), FVector(Back + 1.0, 8.0, Waist - 38.0), 2.0);
+		// The seat: a bench with a rolled top.
+		BuildDriverSeat(B, L);
+		B.Cylinder(Leather, FVector(L.SeatX - 12.0, 0.0, Waist + 12.0), 5.0, 2.0 * (W - 10.0), 1, 10);
+		const double Screen = L.Cowl - 4.0;
+		if (Style.Extras & ExtraHoodUp)
+		{
+			const double ScreenTop = Screen - 12.0;
+			const double Top = L.RoofTop;
+			B.SideOutline(Glass, { FVector2D(Screen + 0.5, Waist - 2.0), FVector2D(ScreenTop, Top - 4.0), FVector2D(-48.0, Top - 4.0), FVector2D(-48.0, Waist - 2.0) },
+				-(W - 5.0), W - 5.0);
+			B.BarBothSides(Chrome, FVector(Screen, W - 5.0, Waist), FVector(ScreenTop, W - 5.0, Top - 4.0), 2.5);
+			B.Box(Upper, FVector(-48.0, -(W - 3.0), Top - 6.0), FVector(ScreenTop + 2.0, W - 3.0, Top));
+			B.SideOutline(Upper, { FVector2D(-46.0, Waist), FVector2D(-46.0, Top), FVector2D(-74.0, Top - 2.0), FVector2D(-96.0, Top - 26.0), FVector2D(-104.0, Waist) },
+				-(W - 3.0), W - 3.0);
+			// The small back window in the hood, and the landau irons.
+			B.Pane(Rubber, FVector(-99.6, -20.0, Waist + 18.0), FVector(-99.6, 20.0, Waist + 18.0), FVector(-93.4, 20.0, Waist + 30.0), FVector(-93.4, -20.0, Waist + 30.0));
+			B.BarBothSides(Chrome, FVector(-58.0, W - 2.0, Top - 16.0), FVector(-72.0, W - 2.0, Waist + 18.0), 1.8);
+			B.BarBothSides(Chrome, FVector(-72.0, W - 2.0, Waist + 18.0), FVector(-90.0, W - 2.0, Waist + 10.0), 1.8);
+		}
+		else
+		{
+			BuildOpenScreen(B, L, Screen, 32.0);
+			// The hood folded down on the deck behind the seat.
+			B.Cylinder(Upper, FVector(-82.0, 0.0, Waist + 7.0), 9.0, 2.0 * W - 10.0, 1, 10);
+			B.Box(Upper, FVector(-94.0, -(W - 5.0), Waist - 4.0), FVector(-70.0, W - 5.0, Waist + 6.0));
+		}
+		BuildRunningGear(B, L, Back);
+		BuildRearSpare(B, Back - 6.0, Waist - 44.0);
+	}
+
+	/**
+	 * The American's front: a tall chrome radiator shell with an arched top
+	 * and fine upright bars, a wide bonnet with chrome louvre doors, bullet
+	 * headlamps on a curved bar with twin trumpet horns under them, and a
+	 * double bumper with overriders.
+	 */
+	inline void BuildAmericanFront(FBuilder& B, const FLayout& L)
+	{
+		const double BonnetHalf = 40.0;
+		const double Top = Waist;
+		const double Shell = L.Nose - 12.0;
+		B.FrontOutline(Paint, { FVector2D(-BonnetHalf, -40.0), FVector2D(BonnetHalf, -40.0), FVector2D(BonnetHalf, Top - 10.0),
+			FVector2D(BonnetHalf - 10.0, Top), FVector2D(-BonnetHalf + 10.0, Top), FVector2D(-BonnetHalf, Top - 10.0) }, L.Cowl - 2.0, Shell);
+		B.Bar(Chrome, FVector(L.Cowl, 0.0, Top + 0.5), FVector(Shell, 0.0, Top + 0.5), 1.5);
+		// The bonnet's side doors: three panels of short chrome louvres.
+		for (int32 Group = 0; Group < 3; ++Group)
+		{
+			const double X0 = L.Cowl + 22.0 + Group * 36.0;
+			for (double X = X0; X < X0 + 24.0; X += 6.0)
+			{
+				B.BothSides(Chrome, FVector(X, BonnetHalf, -22.0), FVector(X + 2.0, BonnetHalf + 0.8, 2.0));
+			}
+		}
+		B.BothSides(Chrome, FVector(L.Cowl, BonnetHalf, Top - 11.0), FVector(Shell, BonnetHalf + 0.5, Top - 9.6));
+		// The radiator.
+		const double Crown = Top + 8.0;
+		B.FrontOutline(Chrome, ArchedRadiator(32.0, -46.0, 4.0, Crown, 6.0), Shell, L.Nose);
+		B.FrontOutline(Guards, ArchedRadiator(28.0, -42.0, 4.0, Crown - 3.5, 5.0), L.Nose, L.Nose + 0.6);
+		for (double Y = -25.0; Y <= 25.1; Y += 2.5)
+		{
+			const double SlatTop = 4.0 + (Crown - 3.5 - 4.0) * FMath::Sqrt(FMath::Max(0.0, 1.0 - FMath::Square(Y / 28.0))) - 1.5;
+			B.Box(Chrome, FVector(L.Nose + 0.6, Y - 0.35, -38.0), FVector(L.Nose + 1.0, Y + 0.35, SlatTop));
+		}
+		B.Bar(Chrome, FVector(L.Nose + 1.6, 0.0, -40.0), FVector(L.Nose + 1.6, 0.0, Crown - 2.0), 2.2);
+		B.Cylinder(Chrome, FVector(Shell + 4.0, 0.0, Crown + 2.0), 2.6, 4.0, 2, 8);
+		B.Ball(Chrome, FVector(Shell + 4.0, 0.0, Crown + 6.0), 3.0, 1.4);
+		// Bullet headlamps on a curved tie bar, twin trumpet horns under them.
+		B.Bar(Chrome, FVector(L.Nose - 6.0, -56.0, -12.0), FVector(L.Nose - 2.0, 0.0, -14.0), 2.6);
+		B.Bar(Chrome, FVector(L.Nose - 2.0, 0.0, -14.0), FVector(L.Nose - 6.0, 56.0, -12.0), 2.6);
+		for (const double S : { -1.0, 1.0 })
+		{
+			const FVector Bowl(L.Nose - 2.0, S * 56.0, 6.0);
+			B.Bar(Chrome, FVector(L.Nose - 6.0, S * 56.0, -12.0), Bowl - FVector(4.0, 0.0, 8.0), 2.4);
+			B.Ball(Chrome, Bowl - FVector(7.0, 0.0, 0.0), 11.0, 1.0);
+			B.Cylinder(Chrome, Bowl, 11.5, 6.0, 0, 14);
+			B.Cylinder(Lamp, Bowl + FVector(3.2, 0.0, 0.0), 10.0, 1.0, 0, 14);
+			B.Cylinder(Chrome, FVector(L.Nose - 4.0, S * 46.0, -24.0), 1.8, 24.0, 0, 8);
+			B.Cylinder(Chrome, FVector(L.Nose + 9.0, S * 46.0, -24.0), 5.0, 3.0, 0, 12);
+		}
+		// The double bumper with two overriders, on irons.
+		const double BumperX = L.Nose + 16.0;
+		B.Bar(Chrome, FVector(BumperX, -(L.HalfWidth + 6.0), -56.0), FVector(BumperX, L.HalfWidth + 6.0, -56.0), 5.0);
+		B.Bar(Chrome, FVector(BumperX - 0.5, -(L.HalfWidth + 2.0), -46.0), FVector(BumperX - 0.5, L.HalfWidth + 2.0, -46.0), 3.0);
+		B.BarBothSides(Chrome, FVector(BumperX + 1.0, 26.0, -62.0), FVector(BumperX + 1.0, 26.0, -40.0), 3.0);
+		B.BarBothSides(Guards, FVector(L.Nose - 8.0, 40.0, -54.0), FVector(BumperX, 40.0, -54.0), 3.0);
+	}
+
+	/** The big American saloon: a long four-door body under a rounded roof with a visor, a trunk on the back, spare wheels in covers in the wings, crowned mudguards. */
+	inline void BuildAmerican(FBuilder& B, const FLayout& L, const FStyle& Style)
+	{
+		BuildAmericanFront(B, L);
+		const double Back = L.Tail;
+		const double W = L.HalfWidth;
+		BuildClosedBody(B, L, { FVector2D(L.Cowl, -44.0), FVector2D(L.Cowl, Waist), FVector2D(Back + 16.0, Waist), FVector2D(Back + 3.0, Waist - 14.0),
+			FVector2D(Back, Waist - 44.0), FVector2D(Back + 5.0, -44.0) }, Back + 18.0, Back + 42.0, { -40.0, -104.0 }, true);
+		BuildVisor(B, L);
+		// A thin chrome line along the body below the windows' chrome.
+		B.BarBothSides(Chrome, FVector(Back + 6.0, W + 0.6, Waist - 12.0), FVector(L.Cowl, W + 0.6, Waist - 12.0), 1.0);
+		B.Box(Leather, FVector(-140.0, -(W - 10.0), Waist - 4.0), FVector(-132.0, W - 10.0, Waist + 18.0));
+		BuildTrunk(B, L, Back);
+		BuildRunningGear(B, L, Back - 28.0, true, true);
+		BuildSideSpares(B, L, L.Cowl + 36.0, true);
+		if (Style.bTaxi)
+		{
+			BuildTaxiMarks(B, L, Back + 12.0);
+		}
+	}
+
+	/**
+	 * A light pickup truck: the van's front and cab, then a low open bed
+	 * with planked floor (Leather), sides in the paint, stake pockets and a
+	 * tailgate on chains, a sign panel on the cab doors (Accent), and its
+	 * load (FStyle::BedLoad) in the bed.
+	 */
+	inline void BuildPickup(FBuilder& B, const FLayout& L, const FStyle& Style)
+	{
+		BuildFront(B, L, 36.0);
+		const double CabBack = -58.0;
+		const double W = L.HalfWidth;
+		BuildClosedBody(B, L, { FVector2D(L.Cowl, -44.0), FVector2D(L.Cowl, Waist), FVector2D(CabBack, Waist), FVector2D(CabBack, -44.0) },
+			CabBack + 2.0, CabBack + 2.0, { });
+		B.BothSides(Accent, FVector(L.DoorBack + 6.0, W, -30.0), FVector(L.Cowl - 8.0, W + 0.5, Waist - 8.0));
+		// The bed.
+		const double Tail = L.Tail;
+		const double Front = CabBack - 4.0;
+		const double Floor = HubZ + WheelRadius + 14.0;
+		const double SideTop = Floor + 30.0;
+		const double BedHalf = 76.0;
+		B.Box(Paint, FVector(Tail, -(WheelY - 12.0), -44.0), FVector(Front, WheelY - 12.0, Floor - 3.0));
+		B.Box(Leather, FVector(Tail, -BedHalf, Floor - 3.0), FVector(Front, BedHalf, Floor));
+		for (double Y = -60.0; Y <= 60.1; Y += 15.0)
+		{
+			B.Box(Guards, FVector(Tail + 1.0, Y - 0.4, Floor), FVector(Front - 1.0, Y + 0.4, Floor + 0.3));
+		}
+		B.BothSides(Paint, FVector(Tail, BedHalf - 3.0, Floor), FVector(Front, BedHalf, SideTop));
+		B.Box(Paint, FVector(Front - 3.0, -BedHalf, Floor), FVector(Front, BedHalf, SideTop + 6.0));
+		B.Box(Paint, FVector(Tail, -BedHalf, Floor), FVector(Tail + 3.0, BedHalf, SideTop));
+		B.BarBothSides(Guards, FVector(Tail, BedHalf - 1.5, SideTop + 1.0), FVector(Front, BedHalf - 1.5, SideTop + 1.0), 3.0);
+		B.Bar(Guards, FVector(Tail + 1.5, -BedHalf, SideTop + 1.0), FVector(Tail + 1.5, BedHalf, SideTop + 1.0), 3.0);
+		for (double X = Tail + 20.0; X < Front - 10.0; X += 38.0)
+		{
+			B.BothSides(Guards, FVector(X, BedHalf, Floor + 2.0), FVector(X + 4.0, BedHalf + 1.2, SideTop));
+		}
+		B.BarBothSides(Guards, FVector(Tail - 0.5, BedHalf - 2.0, SideTop - 2.0), FVector(Tail + 8.0, BedHalf - 2.0, SideTop - 2.0), 0.8);
+		BuildRunningGear(B, L, Tail);
+		// The load.
+		switch (Style.BedLoad)
+		{
+		case EBedLoad::Crates:
+			for (int32 i = 0; i < 6; ++i)
+			{
+				const double X = Front - 22.0 - (i / 2) * 42.0;
+				const double Y = i % 2 == 0 ? -34.0 : 34.0;
+				const double Tall = (i == 1 || i == 4) ? 24.0 : 30.0;
+				B.Box(Upper, FVector(X - 18.0, Y - 30.0, Floor), FVector(X + 18.0, Y + 30.0, Floor + Tall));
+				B.Box(Guards, FVector(X - 18.4, Y - 30.4, Floor + Tall * 0.5 - 1.0), FVector(X + 18.4, Y + 30.4, Floor + Tall * 0.5 + 1.0));
+			}
+			B.Box(Upper, FVector(Front - 40.0, -30.0, Floor + 30.0), FVector(Front - 4.0, 30.0, Floor + 54.0));
+			break;
+		case EBedLoad::Sacks:
+			for (int32 i = 0; i < 8; ++i)
+			{
+				const double X = Front - 20.0 - (i / 2) * 30.0;
+				const double Y = i % 2 == 0 ? -30.0 : 30.0;
+				B.Ball(Upper, FVector(X, Y, Floor + 10.0), 22.0, 0.5);
+			}
+			for (int32 i = 0; i < 3; ++i)
+			{
+				B.Ball(Upper, FVector(Front - 34.0 - i * 30.0, 0.0, Floor + 26.0), 21.0, 0.5);
+			}
+			break;
+		case EBedLoad::Churns:
+			for (int32 i = 0; i < 12; ++i)
+			{
+				const FVector At(Front - 16.0 - (i / 3) * 28.0, (i % 3 - 1) * 40.0, Floor);
+				B.Cylinder(Chrome, At + FVector(0.0, 0.0, 18.0), 12.0, 36.0, 2, 12);
+				B.Cylinder(Chrome, At + FVector(0.0, 0.0, 41.0), 7.0, 10.0, 2, 10);
+				B.Cylinder(Chrome, At + FVector(0.0, 0.0, 47.0), 9.0, 2.5, 2, 10);
+			}
+			break;
+		case EBedLoad::Barrels:
+			for (int32 i = 0; i < 6; ++i)
+			{
+				const FVector At(Front - 26.0 - (i / 2) * 44.0, i % 2 == 0 ? -34.0 : 34.0, Floor + 26.0);
+				B.Cylinder(Upper, At, 19.0, 52.0, 2, 14);
+				B.Ring(Guards, At + FVector(0.0, 0.0, 16.0), 19.6, 18.0, 3.0, 2, 14);
+				B.Ring(Guards, At - FVector(0.0, 0.0, 16.0), 19.6, 18.0, 3.0, 2, 14);
+			}
+			break;
+		default:
+			// A tarpaulin bundle and a ladder: there is always something.
+			B.Cylinder(Leather, FVector(Front - 20.0, 0.0, Floor + 8.0), 8.0, 110.0, 1, 10);
+			break;
+		}
+	}
+
+	/**
+	 * The woody: the saloon's front and a long square body to the back,
+	 * framed in dark wood (Leather) with varnished panels (Upper) and a row
+	 * of side windows, the spare on the tailgate.
+	 */
+	inline void BuildWoody(FBuilder& B, const FLayout& L)
+	{
+		BuildFront(B, L, 38.0);
+		const double Back = L.Tail;
+		const double W = L.HalfWidth;
+		BuildClosedBody(B, L, { FVector2D(L.Cowl, -44.0), FVector2D(L.Cowl, Waist), FVector2D(Back + 2.0, Waist), FVector2D(Back, -44.0) }, Back + 4.0, Back + 6.0,
+			{ -45.0, -112.0, -162.0 });
+		// The wooden frame: rails along the body and uprights at the pillars, in two rows of panels.
+		const TArray<double> Posts = { L.Cowl - 3.0, -45.0, -112.0, -162.0, Back + 3.0 };
+		for (const double Z : { -40.0, -12.0, Waist - 3.0 })
+		{
+			B.BarBothSides(Leather, FVector(Back + 1.0, W + 0.6, Z), FVector(L.Cowl - 1.0, W + 0.6, Z), 3.0);
+		}
+		for (const double X : Posts)
+		{
+			B.BarBothSides(Leather, FVector(X, W + 0.6, -41.0), FVector(X, W + 0.6, Waist - 2.0), 3.0);
+		}
+		// The tailgate's frame.
+		for (const double Z : { -40.0, -12.0, Waist - 3.0 })
+		{
+			B.Bar(Leather, FVector(Back - 0.6, -(W - 2.0), Z), FVector(Back - 0.6, W - 2.0, Z), 3.0);
+		}
+		for (const double Y : { -(W - 3.0), 0.0, W - 3.0 })
+		{
+			B.Bar(Leather, FVector(Back - 0.6, Y, -41.0), FVector(Back - 0.6, Y, Waist - 2.0), 3.0);
+		}
+		B.Box(Leather, FVector(-128.0, -62.0, Waist - 4.0), FVector(-120.0, 62.0, Waist + 16.0));
+		B.Box(Leather, FVector(-176.0, -62.0, Waist - 4.0), FVector(-168.0, 62.0, Waist + 16.0));
+		BuildRunningGear(B, L, Back);
+		BuildRearSpare(B, Back - 9.0, Waist - 30.0);
+	}
+
+	/** Moves the paint's triangles that Takes picks (by their middle) into the Upper part. */
+	template <typename FPick>
+	inline void MovePaintToUpper(FBuilder& B, FPick Takes)
+	{
+		FPart& From = B.Parts[Paint];
+		FPart& Into = B.Parts[Upper];
+		TArray<int32> Kept;
+		Kept.Reserve(From.Triangles.Num());
+		for (int32 t = 0; t + 2 < From.Triangles.Num(); t += 3)
+		{
+			const int32 I0 = From.Triangles[t];
+			const int32 I1 = From.Triangles[t + 1];
+			const int32 I2 = From.Triangles[t + 2];
+			const FVector Middle = (From.Vertices[I0] + From.Vertices[I1] + From.Vertices[I2]) / 3.0;
+			if (!Takes(Middle))
+			{
+				Kept.Add(I0);
+				Kept.Add(I1);
+				Kept.Add(I2);
+				continue;
+			}
+			for (const int32 I : { I0, I1, I2 })
+			{
+				Into.Triangles.Add(Into.Vertices.Num());
+				Into.Vertices.Add(From.Vertices[I]);
+				Into.Normals.Add(From.Normals[I]);
+			}
+		}
+		From.Triangles = MoveTemp(Kept);
+	}
+
+	/** May this body carry an extra (its roof, its back, its wings suit it)? */
+	inline bool Suits(EBody Body, uint8 Extra)
+	{
+		switch (Extra)
+		{
+		case ExtraTwoTone:
+			return Body == EBody::Saloon || Body == EBody::Coupe || Body == EBody::Limousine || Body == EBody::Balilla || Body == EBody::Opel
+				|| Body == EBody::Steyr || Body == EBody::American;
+		case ExtraSideSpares:
+			return Body == EBody::Saloon || Body == EBody::Coupe || Body == EBody::Woody || Body == EBody::Cabriolet;
+		case ExtraRoofRack:
+			return Body == EBody::Saloon || Body == EBody::Limousine || Body == EBody::Woody || Body == EBody::American || Body == EBody::Opel;
+		case ExtraVisor:
+			return Body == EBody::Saloon || Body == EBody::Coupe || Body == EBody::Limousine || Body == EBody::Woody;
+		case ExtraTrunk:
+			return Body == EBody::Saloon || Body == EBody::Coupe;
+		case ExtraHoodUp:
+			return Body == EBody::Cabriolet;
+		case ExtraWhitewall:
+			return !(Body == EBody::FordT || Body == EBody::TownCar || Body == EBody::Van || Body == EBody::Pickup || Body == EBody::Ssk);
+		default:
+			return false;
+		}
+	}
+
+	/** The extras that go on top of any body: visor, roof rack, side spares; then the two-tone split. */
+	inline void BuildExtras(FBuilder& B, const FLayout& L, const FStyle& Style)
+	{
+		auto Has = [&Style](uint8 Extra) { return (Style.Extras & Extra) != 0 && Suits(Style.Body, Extra); };
+		if (Has(ExtraVisor))
+		{
+			BuildVisor(B, L);
+		}
+		if (Has(ExtraRoofRack) && !Style.bTaxi && !Style.bPolice)
+		{
+			BuildRoofRack(B, L);
+		}
+		if (Has(ExtraSideSpares))
+		{
+			BuildSideSpares(B, L, L.Cowl + 34.0, Style.Body != EBody::Woody);
+		}
+		if (Style.Body == EBody::Woody)
+		{
+			// The wooden body below the roof, behind the windscreen.
+			const double Below = L.RoofTop - 12.0;
+			const double Screen = L.Cowl - 1.0;
+			MovePaintToUpper(B, [Below, Screen](const FVector& M) { return M.X < Screen && M.Z < Below && M.Z > -43.0; });
+		}
+		else if (Has(ExtraTwoTone))
+		{
+			MovePaintToUpper(B, [](const FVector& M) { return M.Z > Waist + 1.0; });
+		}
+	}
+
 	inline void Build(FBuilder& B, const FStyle& Style)
 	{
 		const FLayout L = Layout(Style.Body);
 		switch (Style.Body)
 		{
 		case EBody::Tourer: BuildTourer(B, L); break;
-		case EBody::Coupe: BuildCoupe(B, L); break;
+		case EBody::Coupe: BuildCoupe(B, L, Style); break;
 		case EBody::Limousine: BuildLimousine(B, L, Style); break;
 		case EBody::Van: BuildVan(B, L); break;
 		case EBody::Balilla: BuildBalilla(B, L); break;
@@ -1874,16 +2392,26 @@ namespace CarModel
 		case EBody::Ssk: BuildSsk(B, L); break;
 		case EBody::FordT: BuildFordT(B, L); break;
 		case EBody::TownCar: BuildTownCar(B, L); break;
+		case EBody::Cabriolet: BuildCabriolet(B, L, Style); break;
+		case EBody::American: BuildAmerican(B, L, Style); break;
+		case EBody::Pickup: BuildPickup(B, L, Style); break;
+		case EBody::Woody: BuildWoody(B, L); break;
 		default: BuildSaloon(B, L, Style); break;
 		}
+		BuildExtras(B, L, Style);
 	}
 
 	/** One wheel, with its hub at the origin and its axle along Y. */
-	inline void BuildWheel(FBuilder& B, EWheel Wheel)
+	inline void BuildWheel(FBuilder& B, EWheel Wheel, bool bWhitewall = false)
 	{
 		const double Half = WheelWidth * 0.5;
 		const double Rim = WheelRadius - 9.0;
 		B.Ring(Rubber, FVector::ZeroVector, WheelRadius, Rim, WheelWidth, 1, 18);
+		if (bWhitewall)
+		{
+			// A white band round each side wall, standing a hair proud of the black.
+			B.Ring(Whitewall, FVector::ZeroVector, WheelRadius - 3.5, Rim + 1.5, WheelWidth + 0.8, 1, 18);
+		}
 		// Tread blocks, so you can see the tyre turn even from the side.
 		for (int32 i = 0; i < 18; ++i)
 		{
@@ -1945,6 +2473,10 @@ namespace CarModel
 		case Skin: return FLinearColor(0.72f, 0.50f, 0.38f);
 		case Accent: return Style.AccentColor;
 		case Spokes: return Style.SpokeColor;
+		case Upper:
+			// The woody's varnished ash, the pickup's load of new pine; otherwise the second paint or the hood's cloth.
+			return Style.Body == EBody::Woody ? FLinearColor(0.40f, 0.22f, 0.08f) : Style.Body == EBody::Pickup ? FLinearColor(0.46f, 0.33f, 0.17f) : Style.UpperColor;
+		case Whitewall: return FLinearColor(0.78f, 0.76f, 0.70f);
 		default: return FLinearColor::White;
 		}
 	}
@@ -1965,8 +2497,59 @@ namespace CarModel
 			FLinearColor(0.22f, 0.16f, 0.09f),
 			FLinearColor(0.30f, 0.30f, 0.30f),
 			FLinearColor(0.35f, 0.22f, 0.06f),
+			// Fewer of these: a cream yellow, a steel blue, wine, chocolate, olive, a light grey.
+			FLinearColor(0.55f, 0.46f, 0.22f),
+			FLinearColor(0.12f, 0.17f, 0.23f),
+			FLinearColor(0.22f, 0.03f, 0.07f),
+			FLinearColor(0.09f, 0.045f, 0.022f),
+			FLinearColor(0.10f, 0.11f, 0.045f),
+			FLinearColor(0.42f, 0.42f, 0.40f),
 		};
 		return Paints[Random.RandRange(0, static_cast<int32>(UE_ARRAY_COUNT(Paints)) - 1)];
+	}
+
+	/**
+	 * The extras a car of this body picks (FStyle::Extras), each now and
+	 * then, and the colours they need: the upper paint of a two-tone car,
+	 * the cabriolet's hood cloth, the pickup's load and its door panel.
+	 */
+	inline void PickExtras(FRandomStream& Random, FStyle& Style)
+	{
+		const EBody Body = Style.Body;
+		auto Maybe = [&Random, &Style, Body](uint8 Extra, float Chance)
+		{
+			if (Suits(Body, Extra) && Random.FRand() < Chance)
+			{
+				Style.Extras = static_cast<uint8>(Style.Extras | Extra);
+			}
+		};
+		const bool bAmerican = Body == EBody::American;
+		Maybe(ExtraTwoTone, bAmerican ? 0.5f : 0.22f);
+		Maybe(ExtraWhitewall, bAmerican ? 0.5f : (Body == EBody::Coupe || Body == EBody::Cabriolet || Body == EBody::Limousine) ? 0.2f : 0.05f);
+		Maybe(ExtraSideSpares, Body == EBody::Woody ? 0.5f : 0.22f);
+		Maybe(ExtraRoofRack, Body == EBody::Woody ? 0.4f : Body == EBody::Limousine ? 0.15f : 0.07f);
+		Maybe(ExtraVisor, 0.3f);
+		Maybe(ExtraTrunk, 0.25f);
+		Maybe(ExtraHoodUp, 0.55f);
+		if (Style.Extras & ExtraTwoTone)
+		{
+			// Black over the colour, cream over a dark one, or a deeper shade of the same.
+			const FLinearColor& Paint0 = Style.PaintColor;
+			const bool bDark = Paint0.R + Paint0.G + Paint0.B < 0.12f;
+			const int32 Way = Random.RandRange(0, 2);
+			Style.UpperColor = bDark ? (Way == 0 ? FLinearColor(0.50f, 0.44f, 0.30f) : FLinearColor(0.16f, 0.025f, 0.03f))
+				: Way == 0 ? FLinearColor(0.010f, 0.010f, 0.012f) : Way == 1 ? FLinearColor(0.50f, 0.44f, 0.30f) : Paint0 * 0.35f;
+		}
+		if (Body == EBody::Cabriolet)
+		{
+			const int32 Cloth = Random.RandRange(0, 9);
+			Style.UpperColor = Cloth < 5 ? FLinearColor(0.012f, 0.012f, 0.012f) : Cloth < 8 ? FLinearColor(0.30f, 0.23f, 0.14f) : FLinearColor(0.20f, 0.20f, 0.19f);
+		}
+		if (Body == EBody::Pickup)
+		{
+			Style.BedLoad = static_cast<EBedLoad>(Random.RandRange(0, static_cast<int32>(EBedLoad::Count) - 1));
+			Style.AccentColor = Random.FRand() < 0.5f ? FLinearColor(0.70f, 0.62f, 0.42f) : FLinearColor(0.78f, 0.78f, 0.74f);
+		}
 	}
 
 	/** Any car of the streets of Pest, with this paint. */
@@ -1976,10 +2559,12 @@ namespace CarModel
 		Style.PaintColor = InPaint;
 		// The best sellers of the early thirties first (the Fiat Balilla and the
 		// Opel 1.2), then saloons, tourers and coupés; fewer vans and limousines,
-		// and now and then (3 in 100) a big Steyr saloon like Dr. Halász's.
+		// cabriolets, big American saloons and pickups, a few woodies, and now
+		// and then (3 in 100) a big Steyr saloon like Dr. Halász's.
 		const int32 Pick = Random.RandRange(0, 99);
-		Style.Body = Pick < 22 ? EBody::Balilla : Pick < 40 ? EBody::Opel : Pick < 59 ? EBody::Saloon : Pick < 62 ? EBody::Steyr
-			: Pick < 74 ? EBody::Tourer : Pick < 84 ? EBody::Coupe : Pick < 94 ? EBody::Van : EBody::Limousine;
+		Style.Body = Pick < 18 ? EBody::Balilla : Pick < 33 ? EBody::Opel : Pick < 48 ? EBody::Saloon : Pick < 51 ? EBody::Steyr
+			: Pick < 60 ? EBody::Tourer : Pick < 68 ? EBody::Coupe : Pick < 76 ? EBody::Van : Pick < 81 ? EBody::Limousine
+			: Pick < 86 ? EBody::Cabriolet : Pick < 92 ? EBody::American : Pick < 97 ? EBody::Pickup : EBody::Woody;
 		Style.Wheel = static_cast<EWheel>(Random.RandRange(0, static_cast<int32>(EWheel::Count) - 1));
 		// Now and then an old car from before or just after the war (6 + 2 in 100).
 		const int32 OldPick = Random.RandRange(0, 99);
@@ -2013,6 +2598,7 @@ namespace CarModel
 			Style.Wheel = EWheel::Disc;
 			Style.GuardColor = FLinearColor(0.008f, 0.008f, 0.009f);
 			Style.SpokeColor = InPaint;
+			PickExtras(Random, Style);
 			return Style;
 		}
 		if (Style.Body == EBody::Balilla)
@@ -2022,6 +2608,7 @@ namespace CarModel
 			const FLinearColor RimPaints[] = { FLinearColor(0.30f, 0.03f, 0.02f), FLinearColor(0.02f, 0.02f, 0.02f), InPaint };
 			Style.GuardColor = FLinearColor(0.012f, 0.012f, 0.012f);
 			Style.SpokeColor = RimPaints[Random.RandRange(0, 2)];
+			PickExtras(Random, Style);
 			return Style;
 		}
 		// Black mudguards on most; some are painted to match.
@@ -2040,6 +2627,16 @@ namespace CarModel
 			// The tradesman's sign panel: cream, or white.
 			Style.AccentColor = Random.FRand() < 0.5f ? FLinearColor(0.70f, 0.62f, 0.42f) : FLinearColor(0.78f, 0.78f, 0.74f);
 		}
+		if (Style.Body == EBody::American)
+		{
+			// Wire or disc wheels, mostly black wings.
+			Style.Wheel = Random.FRand() < 0.6f ? EWheel::Wire : EWheel::Disc;
+		}
+		if (Style.Body == EBody::Woody || Style.Body == EBody::Pickup)
+		{
+			Style.GuardColor = FLinearColor(0.012f, 0.012f, 0.012f);
+		}
+		PickExtras(Random, Style);
 		return Style;
 	}
 
@@ -2163,6 +2760,9 @@ namespace CarModel
 	/** A key telling styles with the same shapes apart (the colours don't matter). */
 	inline int32 ShapeKey(const FStyle& Style)
 	{
-		return static_cast<int32>(Style.Body) * 4 + (Style.bTaxi ? 1 : 0) + (Style.bPolice ? 2 : 0);
+		const int32 Kind = static_cast<int32>(Style.Body) * 4 + (Style.bTaxi ? 1 : 0) + (Style.bPolice ? 2 : 0);
+		// The whitewalls are on the wheels, not the body.
+		const int32 BodyExtras = Style.Extras & ~ExtraWhitewall;
+		return (Kind * 128 + BodyExtras) * static_cast<int32>(EBedLoad::Count) + static_cast<int32>(Style.BedLoad);
 	}
 }

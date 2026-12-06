@@ -1211,6 +1211,9 @@ void APestiAlvilagGameModeBase::LoadSaveOnce()
 		GarageCar.Accent = Save->GarageAccent;
 		GarageCar.bTaxi = Save->bGarageTaxi;
 		GarageCar.bPolice = Save->bGaragePolice;
+		GarageCar.Upper = Save->GarageUpper;
+		GarageCar.Extras = Save->GarageExtras;
+		GarageCar.BedLoad = Save->GarageBedLoad;
 		bHasSuit = Save->bHasSuit;
 	}
 
@@ -1392,6 +1395,9 @@ bool APestiAlvilagGameModeBase::SaveToDisk() const
 	Save->GarageAccent = GarageCar.Accent;
 	Save->bGarageTaxi = GarageCar.bTaxi;
 	Save->bGaragePolice = GarageCar.bPolice;
+	Save->GarageUpper = GarageCar.Upper;
+	Save->GarageExtras = GarageCar.Extras;
+	Save->GarageBedLoad = GarageCar.BedLoad;
 	Save->bHasSuit = bHasSuit;
 	return UGameplayStatics::SaveGameToSlot(Save, UPestiSaveGame::SlotName(), 0);
 }

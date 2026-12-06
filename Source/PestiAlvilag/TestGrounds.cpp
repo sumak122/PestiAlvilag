@@ -605,6 +605,12 @@ APawn* ATestGrounds::SpawnVehicle(UWorld* World, const TestGroundsModel::FVehicl
 		{
 			Look.SpokeColor = CarModel::OldWood();
 		}
+		if (Spot.Kind == EVehicle::Car && !CarModel::IsOld(Spot.Body))
+		{
+			// Each time with other extras (two-tone paint, whitewalls, luggage, a pickup's load...).
+			FRandomStream ExtrasDice(FMath::Rand());
+			CarModel::PickExtras(ExtrasDice, Look);
+		}
 		if (Spot.Kind == EVehicle::Police)
 		{
 			// As the force's own: dark blue on steel discs, the blue lamp by the windscreen.

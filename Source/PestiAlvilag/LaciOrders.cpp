@@ -75,6 +75,10 @@ namespace LaciOrder
 		{ CarModel::EBody::Balilla, TEXT("Fiat Balill\u00e1t"), TEXT("Fiat Balilla"), TEXT("Fiat Balilla"), 300 },
 		{ CarModel::EBody::Limousine, TEXT("nagy limuzint"), TEXT("nagy limuzin"), TEXT("big limousine"), 600 },
 		{ CarModel::EBody::Steyr, TEXT("Steyrt"), TEXT("Steyr"), TEXT("Steyr"), 700 },
+		{ CarModel::EBody::Cabriolet, TEXT("kabri\u00f3t"), TEXT("kabri\u00f3"), TEXT("cabriolet"), 500 },
+		{ CarModel::EBody::American, TEXT("amerikai nagyaut\u00f3t"), TEXT("amerikai nagyaut\u00f3"), TEXT("big American saloon"), 650 },
+		{ CarModel::EBody::Pickup, TEXT("plat\u00f3s kisteheraut\u00f3t"), TEXT("plat\u00f3s kisteheraut\u00f3"), TEXT("pickup truck"), 300 },
+		{ CarModel::EBody::Woody, TEXT("fakarossz\u00e9ri\u00e1s kombit"), TEXT("fakarossz\u00e9ri\u00e1s kombi"), TEXT("wooden estate car"), 450 },
 	};
 	constexpr int32 NumKinds = static_cast<int32>(UE_ARRAY_COUNT(Kinds));
 
@@ -154,6 +158,7 @@ CarModel::FStyle ALaciOrders::OrderStyle(int32 Packed)
 		Look.SpokeColor = LaciOrder::RedRims;
 		break;
 	case CarModel::EBody::Limousine:
+	case CarModel::EBody::American:
 		Look.Wheel = CarModel::EWheel::Wire;
 		Look.SpokeColor = LaciOrder::BrassSpokes;
 		break;
@@ -162,7 +167,7 @@ CarModel::FStyle ALaciOrders::OrderStyle(int32 Packed)
 		Look.SpokeColor = LaciOrder::BlackRims;
 		break;
 	}
-	if (Look.Body == CarModel::EBody::Van)
+	if (Look.Body == CarModel::EBody::Van || Look.Body == CarModel::EBody::Pickup)
 	{
 		Look.AccentColor = LaciOrder::VanPanel;
 	}
@@ -175,7 +180,7 @@ LaciYardModel::FStrippedCar ALaciOrders::Leftovers(int32 Packed)
 	LaciYardModel::FStrippedCar Car;
 	Car.Paint = Look.PaintColor;
 	Car.Rim = Look.SpokeColor;
-	Car.bBig = Look.Body == CarModel::EBody::Steyr || Look.Body == CarModel::EBody::Limousine;
+	Car.bBig = Look.Body == CarModel::EBody::Steyr || Look.Body == CarModel::EBody::Limousine || Look.Body == CarModel::EBody::American;
 	Car.bVan = Look.Body == CarModel::EBody::Van;
 	Car.Panel = Look.AccentColor;
 	return Car;

@@ -81,6 +81,25 @@ namespace CarHandling
 			H.Mass = 850.f; H.TopShare = 0.7f; H.PullShare = 0.8f; H.BrakeShare = 0.7f;
 			H.SteerShare = 0.95f; H.GripShare = 0.8f; H.HandbrakeShare = 0.9f; H.TurnResponse = 6.f; H.ShiftTime = 0.15f; H.RollShare = 1.45f;
 			break;
+		case CarModel::EBody::Cabriolet:
+			// Light and lively, a little loose at the back.
+			H.Mass = 980.f; H.TopShare = 1.08f; H.PullShare = 1.1f; H.BrakeShare = 1.0f;
+			H.SteerShare = 1.08f; H.GripShare = 0.98f; H.HandbrakeShare = 0.9f; H.TurnResponse = 8.f; H.ShiftTime = 0.22f; H.RollShare = 0.85f;
+			break;
+		case CarModel::EBody::American:
+			// A big six: quick in a straight line, soft and wallowing in bends.
+			H.Mass = 1550.f; H.TopShare = 1.12f; H.PullShare = 1.1f; H.BrakeShare = 0.9f;
+			H.SteerShare = 0.86f; H.GripShare = 0.92f; H.HandbrakeShare = 1.05f; H.TurnResponse = 5.5f; H.ShiftTime = 0.3f; H.RollShare = 1.25f;
+			break;
+		case CarModel::EBody::Pickup:
+			// A working truck: slow, light at the back when empty.
+			H.Mass = 1300.f; H.TopShare = 0.85f; H.PullShare = 0.8f; H.BrakeShare = 0.85f;
+			H.SteerShare = 0.9f; H.GripShare = 0.85f; H.HandbrakeShare = 0.85f; H.TurnResponse = 5.5f; H.ShiftTime = 0.35f; H.RollShare = 1.2f;
+			break;
+		case CarModel::EBody::Woody:
+			H.Mass = 1350.f; H.TopShare = 0.95f; H.PullShare = 0.9f; H.BrakeShare = 0.9f;
+			H.SteerShare = 0.92f; H.GripShare = 0.95f; H.HandbrakeShare = 1.f; H.TurnResponse = 6.f; H.ShiftTime = 0.3f; H.RollShare = 1.1f;
+			break;
 		case CarModel::EBody::TownCar:
 			// Big, old and heavy: slow everywhere, but it shoves others aside.
 			H.Mass = 1600.f; H.TopShare = 0.72f; H.PullShare = 0.7f; H.BrakeShare = 0.7f;
