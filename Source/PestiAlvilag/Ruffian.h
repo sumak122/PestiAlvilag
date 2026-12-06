@@ -48,6 +48,8 @@ enum class ERuffian : uint8
 	Constable,
 	// A hired tough (Dzsoki's missions): dressed as given in StreetDress.
 	Hired,
+	// Sárközi Lajos, the bandleader behind it all (Dzsoki's wedding mission): dressed as given in StreetDress.
+	Sarkozi,
 	// The car show chain's bout in Bandi's ring: the Kőbányai Medve.
 	BoxMedve
 };

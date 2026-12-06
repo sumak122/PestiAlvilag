@@ -14,8 +14,10 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Mission.h"
+#include "MissionDzsokiLakodalom.h"
 #include "MissionDzsokiUdvarlo.h"
 #include "MissionDzsokiUtok.h"
+#include "MissionDzsokiVerseny.h"
 #include "MusicBarModel.h"
 #include "PersonModel.h"
 #include "PestiAlvilagGameModeBase.h"
@@ -528,14 +530,26 @@ void AMusicBars::TickChain()
 	{
 		GetWorld()->SpawnActor<AMissionDzsokiUtok>();
 	}
-	else if (!Game->IsMissionDone(FName(AMissionDzsokiUdvarlo::Id)))
+	else
 	{
-		// Rózsi goes walking out with Gyuszi in the evening.
+		// The rest happen in the evening: Rózsi walking out, the contest, the wedding.
 		const ADayNight* Sky = ADayNight::Get(GetWorld());
 		const float Hour = Sky ? Sky->GetHour() : 20.f;
-		if (Hour >= BarRooms::OpensAt || Hour < BarRooms::ClosesAt)
+		if (Hour < BarRooms::OpensAt && Hour >= BarRooms::ClosesAt)
+		{
+			return;
+		}
+		if (!Game->IsMissionDone(FName(AMissionDzsokiUdvarlo::Id)))
 		{
 			GetWorld()->SpawnActor<AMissionDzsokiUdvarlo>();
+		}
+		else if (!Game->IsMissionDone(FName(AMissionDzsokiVerseny::Id)))
+		{
+			GetWorld()->SpawnActor<AMissionDzsokiVerseny>();
+		}
+		else if (!Game->IsMissionDone(FName(AMissionDzsokiLakodalom::Id)))
+		{
+			GetWorld()->SpawnActor<AMissionDzsokiLakodalom>();
 		}
 	}
 }
