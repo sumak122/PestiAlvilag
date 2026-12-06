@@ -21,6 +21,9 @@ struct FGarageCar
 	FLinearColor Accent = FLinearColor::Black;
 	bool bTaxi = false;
 	bool bPolice = false;
+	FLinearColor Upper = FLinearColor::Black;
+	int32 Extras = 0;
+	int32 BedLoad = 0;
 };
 
 /**

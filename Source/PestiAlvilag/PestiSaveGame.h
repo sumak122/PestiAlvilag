@@ -114,6 +114,16 @@ public:
 	UPROPERTY()
 	bool bGaragePolice = false;
 
+	/** Its second paint (or hood cloth), extras (CarModel::Extra... flags) and a pickup's load. */
+	UPROPERTY()
+	FLinearColor GarageUpper = FLinearColor::Black;
+
+	UPROPERTY()
+	int32 GarageExtras = 0;
+
+	UPROPERTY()
+	int32 GarageBedLoad = 0;
+
 	/** The suit from Kertész the tailor is his. */
 	UPROPERTY()
 	bool bHasSuit = false;
