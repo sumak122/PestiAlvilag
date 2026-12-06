@@ -88,6 +88,8 @@ FString ARuffian::GetSpeakerName() const
 		return TEXT("Rend\u0151r");
 	case ERuffian::Hired:
 		return TEXT("Ver\u0151leg\u00e9ny");
+	case ERuffian::Sarkozi:
+		return TEXT("S\u00e1rk\u00f6zi Lajos");
 	default:
 		return TEXT("Bika");
 	}
@@ -140,6 +142,9 @@ float ARuffian::GetMaxHealth() const
 	// Hired toughs: like mission 4's.
 	case ERuffian::Hired:
 		return 45.f;
+	// Sárközi: stout and used to a tavern brawl.
+	case ERuffian::Sarkozi:
+		return 70.f;
 	default:
 		return 60.f;
 	}
@@ -201,6 +206,8 @@ float ARuffian::GetVoicePitch() const
 		return 98.f;
 	case ERuffian::Hired:
 		return 104.f;
+	case ERuffian::Sarkozi:
+		return 90.f;
 	default:
 		return 142.f;
 	}
@@ -222,6 +229,9 @@ float ARuffian::GetBlowStrength() const
 	// The truncheon.
 	case ERuffian::Constable:
 		return 1.3f;
+	// Sárközi wears rings.
+	case ERuffian::Sarkozi:
+		return 1.15f;
 	default:
 		return 1.f;
 	}
@@ -253,6 +263,7 @@ PersonKit::FOutfit ARuffian::GetDress() const
 	case ERuffian::Passerby:
 	case ERuffian::Constable:
 	case ERuffian::Hired:
+	case ERuffian::Sarkozi:
 		return StreetDress;
 	default:
 		break;

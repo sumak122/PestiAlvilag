@@ -733,4 +733,280 @@ namespace MusicBarModel
 			if (Lamps) { Lamps->Add(At); }
 		}
 	}
+
+	// ---------------------------------------------------------------------
+	// Part 2 of Dzsoki's chain: Sárközi Lajos, the cimbalom on the van, the wedding.
+
+	/**
+	 * Sárközi Lajos, the third bandleader, who set Dzsoki and Gyuszi against
+	 * each other: stout, a brown suit with a mustard waistcoat, a bowler, a
+	 * waxed handlebar moustache, and a gold tooth (GoldTooth) when he grins.
+	 */
+	inline FOutfit SarkoziLook()
+	{
+		FOutfit O;
+		O.Height = 172.f;
+		O.Build = 1.12f;
+		O.Belly = 4.f;
+		O.Top = PersonKit::ETop::Jacket;
+		O.Coat = FLinearColor(0.20f, 0.11f, 0.05f);
+		O.Trousers = FLinearColor(0.16f, 0.09f, 0.045f);
+		O.Waistcoat = FLinearColor(0.55f, 0.40f, 0.08f);
+		O.Shirt = FLinearColor(0.90f, 0.86f, 0.74f);
+		O.bTie = true;
+		O.Tie = FLinearColor(0.08f, 0.25f, 0.12f);
+		O.Hat = PersonKit::EHat::Bowler;
+		O.HatColor = FLinearColor(0.12f, 0.07f, 0.035f);
+		O.Hair = FLinearColor(0.04f, 0.035f, 0.03f);
+		O.bMoustache = true;
+		O.MoustacheKind = PersonKit::EMoustache::Handlebar;
+		O.FaceShape = 0;
+		O.Skin = FLinearColor(0.58f, 0.40f, 0.27f);
+		O.Shoes = FLinearColor(0.20f, 0.10f, 0.04f);
+		return O;
+	}
+
+	/** His gold tooth, on the head piece: put it at GoldToothAt (from the head's pivot). */
+	inline void GoldTooth(FPiece& P)
+	{
+		PersonKit::Block(P, FLinearColor(1.0f, 0.74f, 0.20f), FVector::ZeroVector, FVector(0.6, 0.7, 0.8));
+	}
+	inline FVector GoldToothAt(const FOutfit& O)
+	{
+		return FVector(10.2, 1.6, -5.6) * (O.Height / 178.0) + FVector(1.5, 0.0, 165.5 * O.Height / 178.0) - PersonKit::HeadPivot(O.Height);
+	}
+
+	/**
+	 * The cimbalom packed for the road on a roof rack: the rack's feet at Z 0
+	 * on the roof, the instrument in its black case lying flat along X with
+	 * its legs tied beside it, two straps over the top down to the rack.
+	 */
+	inline void CimbalomOnRoof(FPiece& P)
+	{
+		const FLinearColor Rack(0.05f, 0.05f, 0.05f), Case(0.03f, 0.028f, 0.03f), Strap(0.30f, 0.17f, 0.07f);
+		// The rack: two rails along, four cross bars, short feet.
+		for (int32 Side = -1; Side <= 1; Side += 2)
+		{
+			PersonKit::Rod(P, Rack, FVector(-90.0, Side * 48.0, 6.0), FVector(90.0, Side * 48.0, 6.0), 1.2, 6);
+			for (int32 i = 0; i < 2; ++i)
+			{
+				PersonKit::Rod(P, Rack, FVector(i ? 80.0 : -80.0, Side * 48.0, 0.0), FVector(i ? 80.0 : -80.0, Side * 48.0, 6.0), 1.2, 6);
+			}
+		}
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const double X = -80.0 + i * 53.3;
+			PersonKit::Rod(P, Rack, FVector(X, -50.0, 6.0), FVector(X, 50.0, 6.0), 1.0, 6);
+		}
+		// The case: the cimbalom's trapezoid, long side to the back, with a lid seam and brass corners.
+		const double Z0 = 7.5, Z1 = 31.0;
+		Prism(P, Case, { FVector2D(-78.0, -40.0), FVector2D(78.0, -40.0), FVector2D(54.0, 38.0), FVector2D(-54.0, 38.0) }, Z0, Z1);
+		Prism(P, FLinearColor(0.07f, 0.065f, 0.06f), { FVector2D(-79.0, -41.0), FVector2D(79.0, -41.0), FVector2D(55.0, 39.0), FVector2D(-55.0, 39.0) }, 21.0, 22.0);
+		const FVector2D Corners[4] = { FVector2D(-76.0, -38.0), FVector2D(76.0, -38.0), FVector2D(52.0, 36.0), FVector2D(-52.0, 36.0) };
+		for (const FVector2D& C : Corners)
+		{
+			PersonKit::Block(P, Brass(), FVector(C.X, C.Y, Z1 + 0.3), FVector(3.0, 3.0, 0.6));
+		}
+		PersonKit::Block(P, Brass(), FVector(0.0, -41.0, 18.0), FVector(8.0, 1.0, 2.5));
+		// Its four legs, tied in a bundle along the front.
+		for (int32 i = 0; i < 4; ++i)
+		{
+			PersonKit::Rod(P, Walnut(), FVector(-40.0, 46.0 - i * 2.5, 10.0 + (i % 2) * 3.0), FVector(40.0, 46.0 - i * 2.5, 10.0 + (i % 2) * 3.0), 1.3, 6);
+		}
+		// Two leather straps over the lid, down to the rails.
+		for (int32 i = 0; i < 2; ++i)
+		{
+			const double X = i ? 38.0 : -38.0;
+			PersonKit::Rod(P, Strap, FVector(X, -49.0, 6.0), FVector(X, -41.5, Z1 + 0.5), 1.1, 4);
+			PersonKit::Rod(P, Strap, FVector(X, -41.5, Z1 + 0.5), FVector(X, 39.5, Z1 + 0.5), 1.1, 4);
+			PersonKit::Rod(P, Strap, FVector(X, 39.5, Z1 + 0.5), FVector(X, 49.0, 6.0), 1.1, 4);
+			PersonKit::Block(P, Steel(), FVector(X, -41.8, 18.0), FVector(1.5, 0.6, 1.5));
+		}
+	}
+
+	/** Where the rack sits on the van's roof (EBody::Van, in the car's frame). */
+	inline FVector RoofRackAt() { return FVector(-95.0, 0.0, 88.0); }
+
+	/** A trestle table with a white cloth, Length long along X, benches down both sides unless bOneSide. */
+	inline void FeastTable(MarketModel::FBuilder& B, const FVector& At, double Length, double Yaw, bool bOneSide, MarketModel::FRandom& Random)
+	{
+		using namespace MarketModel;
+		const FRotator Turn(0.0, Yaw, 0.0);
+		auto P = [&](double X, double Y, double Z) { return At + Turn.RotateVector(FVector(X, Y, Z)); };
+		const FLinearColor Wood(0.36f, 0.24f, 0.12f), Linen(0.93f, 0.92f, 0.88f);
+		B.Add(Cube, Linen, P(0.0, 0.0, 76.0), FVector(Length, 84.0, 3.0), 0.0, Yaw, 0.0, true);
+		B.Add(Cube, Linen, P(0.0, -43.0, 66.0), FVector(Length, 1.5, 20.0), 0.0, Yaw, 0.0);
+		B.Add(Cube, Linen, P(0.0, 43.0, 66.0), FVector(Length, 1.5, 20.0), 0.0, Yaw, 0.0);
+		for (int32 i = 0; i <= int32(Length / 200.0); ++i)
+		{
+			const double X = -Length * 0.5 + 30.0 + i * (Length - 60.0) / FMath::Max(1, int32(Length / 200.0));
+			B.Add(Cube, Wood, P(X, 0.0, 37.0), FVector(8.0, 70.0, 74.0), 0.0, Yaw, 0.0);
+		}
+		for (int32 Side = -1; Side <= 1; Side += 2)
+		{
+			if (bOneSide && Side < 0) { continue; }
+			B.Add(Cube, Wood, P(0.0, Side * 80.0, 44.0), FVector(Length, 26.0, 5.0), 0.0, Yaw, 0.0, true);
+			for (int32 i = 0; i < 3; ++i)
+			{
+				B.Add(Cube, Wood, P(-Length * 0.45 + i * Length * 0.45, Side * 80.0, 21.0), FVector(5.0, 22.0, 42.0), 0.0, Yaw, 0.0);
+			}
+		}
+		// Plates, glasses, jugs of wine and the odd loaf down the cloth.
+		for (double X = -Length * 0.5 + 35.0; X < Length * 0.5 - 20.0; X += 55.0)
+		{
+			for (int32 Side = -1; Side <= 1; Side += 2)
+			{
+				if (bOneSide && Side < 0) { continue; }
+				B.Add(Cylinder, FLinearColor(0.95f, 0.94f, 0.90f), P(X, Side * 24.0, 78.5), FVector(22.0, 22.0, 1.5), 0.0, Yaw, 0.0);
+				B.Add(Cylinder, FLinearColor(0.75f, 0.70f, 0.55f), P(X + 14.0, Side * 30.0, 83.0), FVector(6.0, 6.0, 11.0), 0.0, Yaw, 0.0);
+			}
+			const int32 Thing = Random.Index(4);
+			if (Thing == 0)
+			{
+				B.Add(Cylinder, FLinearColor(0.75f, 0.42f, 0.25f), P(X + 25.0, 0.0, 90.0), FVector(13.0, 13.0, 26.0), 0.0, Yaw, 0.0);
+			}
+			else if (Thing == 1)
+			{
+				B.Add(Sphere, FLinearColor(0.55f, 0.34f, 0.14f), P(X + 25.0, 0.0, 82.0), FVector(30.0, 18.0, 12.0), 0.0, Yaw, 0.0);
+			}
+			else if (Thing == 2)
+			{
+				B.Add(Cylinder, FLinearColor(0.10f, 0.22f, 0.10f), P(X + 25.0, 0.0, 92.0), FVector(8.0, 8.0, 30.0), 0.0, Yaw, 0.0);
+			}
+		}
+	}
+
+	/** A string of paper lanterns between two pole tops, sagging in the middle; Lamps gets each lantern's middle. */
+	inline void LanternString(MarketModel::FBuilder& B, const FVector& From, const FVector& To, TArray<FVector>* Lamps)
+	{
+		using namespace MarketModel;
+		const FLinearColor Hues[3] = { FLinearColor(0.80f, 0.10f, 0.06f), FLinearColor(0.95f, 0.90f, 0.75f), FLinearColor(0.12f, 0.50f, 0.15f) };
+		const double Length = FVector::Dist2D(From, To);
+		const int32 Pieces = FMath::Max(2, int32(Length / 80.0));
+		const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(To.Y - From.Y, To.X - From.X));
+		auto At = [&](double T) { return FMath::Lerp(From, To, T) - FVector(0.0, 0.0, 70.0 * 4.0 * T * (1.0 - T)); };
+		for (int32 i = 0; i < Pieces; ++i)
+		{
+			const FVector A = At(double(i) / Pieces), C = At(double(i + 1) / Pieces);
+			const double Pitch = FMath::RadiansToDegrees(FMath::Atan2(C.Z - A.Z, FVector::Dist2D(A, C)));
+			B.Add(Cylinder, FLinearColor(0.05f, 0.05f, 0.05f), (A + C) * 0.5, FVector(0.8, 0.8, FVector::Dist(A, C)), 90.0 + Pitch, Yaw, 0.0);
+			if (i > 0)
+			{
+				const FVector L = A - FVector(0.0, 0.0, 16.0);
+				B.Add(Cylinder, FLinearColor(0.05f, 0.05f, 0.05f), A - FVector(0.0, 0.0, 5.0), FVector(0.6, 0.6, 10.0));
+				B.Add(Sphere, Hues[i % 3], L, FVector(20.0, 20.0, 24.0));
+				if (Lamps && i % 3 == 1) { Lamps->Add(L); }
+			}
+		}
+	}
+
+	constexpr double WeddingHalfLength = 600.0;
+	constexpr double WeddingHalfWidth = 400.0;
+
+	/**
+	 * Rózsi and Gyuszi's wedding feast in a courtyard (fits in 12 x 8 m).
+	 * Origin is the middle of the party, +X towards the band's low stage,
+	 * -X the way in under a garland arch: a board floor for the dancing
+	 * before the band, a long table with a bench down each side, a wine
+	 * barrel on its trestle, and four poles with strings of red, white and
+	 * green paper lanterns. Lamps gets a few points to light.
+	 */
+	inline void BuildWedding(TArray<FShape>& Out, const FVector& Origin, double Yaw, TArray<FVector>* Lamps = nullptr)
+	{
+		using namespace MarketModel;
+		FBuilder B{ Out, Origin, Yaw };
+		FRandom Random(1932);
+		const double HX = WeddingHalfLength, HY = WeddingHalfWidth;
+		// The dance floor: planks laid on the cobbles.
+		for (int32 i = 0; i < 10; ++i)
+		{
+			B.Add(Cube, i % 2 ? FLinearColor(0.42f, 0.29f, 0.15f) : FLinearColor(0.38f, 0.26f, 0.13f), FVector(230.0, -230.0 + i * 46.0 + 23.0, 1.5), FVector(340.0, 44.0, 3.0));
+		}
+		// The band's low stage of planks on crates at the +X end.
+		B.Add(Cube, FLinearColor(0.34f, 0.23f, 0.11f), FVector(HX - 75.0, 0.0, 12.0), FVector(150.0, 560.0, 24.0), 0.0, 0.0, 0.0, true);
+		// A long table down each side, the benches on the inner side.
+		FeastTable(B, FVector(-170.0, -HY + 50.0, 0.0), 560.0, 0.0, true, Random);
+		FeastTable(B, FVector(-170.0, HY - 50.0, 0.0), 560.0, 180.0, true, Random);
+		// The wine barrel on its trestle by the stage, a tap and a bucket under it.
+		{
+			const FVector At(HX - 110.0, -HY + 70.0, 0.0);
+			const FLinearColor Wood(0.40f, 0.25f, 0.11f), Hoop(0.12f, 0.12f, 0.12f);
+			B.Add(Cube, Wood, At + FVector(-30.0, 0.0, 25.0), FVector(8.0, 50.0, 50.0));
+			B.Add(Cube, Wood, At + FVector(30.0, 0.0, 25.0), FVector(8.0, 50.0, 50.0));
+			B.Add(Cylinder, Wood, At + FVector(0.0, 0.0, 80.0), FVector(66.0, 66.0, 90.0), 90.0, 0.0, 0.0, true);
+			for (int32 i = -1; i <= 1; ++i)
+			{
+				const double Round = i == 0 ? 71.0 : 64.0;
+				B.Add(Cylinder, Hoop, At + FVector(i * 32.0, 0.0, 80.0), FVector(Round, Round, 4.0), 90.0, 0.0, 0.0);
+			}
+			B.Add(Cylinder, Brass(), At + FVector(-48.0, 0.0, 68.0), FVector(3.0, 3.0, 10.0), 90.0, 0.0, 0.0);
+			B.Add(Cylinder, FLinearColor(0.45f, 0.45f, 0.44f), At + FVector(-52.0, 0.0, 12.0), FVector(28.0, 28.0, 24.0));
+		}
+		// A garland arch over the way in at the -X end.
+		{
+			const FLinearColor Green(0.10f, 0.30f, 0.09f);
+			for (int32 Side = -1; Side <= 1; Side += 2)
+			{
+				B.Add(Cylinder, FLinearColor(0.30f, 0.20f, 0.10f), FVector(-HX, Side * 110.0, 140.0), FVector(10.0, 10.0, 280.0));
+				B.Add(Cylinder, Green, FVector(-HX, Side * 110.0, 140.0), FVector(18.0, 18.0, 270.0));
+			}
+			for (int32 i = 0; i <= 8; ++i)
+			{
+				const double A = PI * i / 8.0;
+				const FVector P(-HX, -110.0 * FMath::Cos(A), 280.0 + 60.0 * FMath::Sin(A));
+				B.Add(Sphere, Green, P, FVector(26.0, 26.0, 26.0));
+				if (i % 2 == 1) { B.Add(Sphere, i % 4 == 1 ? FLinearColor(0.85f, 0.12f, 0.14f) : FLinearColor(0.96f, 0.95f, 0.90f), P + FVector(10.0, 0.0, -6.0), FVector(11.0, 11.0, 11.0)); }
+			}
+		}
+		// Poles at the corners and strings of lanterns between them, crossing over the dance floor.
+		const FVector2D Poles[4] = { FVector2D(-HX + 40.0, -HY + 10.0), FVector2D(-HX + 40.0, HY - 10.0), FVector2D(HX - 10.0, -HY + 10.0), FVector2D(HX - 10.0, HY - 10.0) };
+		const double Top = 400.0;
+		for (const FVector2D& Pole : Poles)
+		{
+			B.Add(Cylinder, FLinearColor(0.30f, 0.20f, 0.10f), FVector(Pole.X, Pole.Y, Top * 0.5), FVector(9.0, 9.0, Top), 0.0, 0.0, 0.0, true);
+			B.Add(Sphere, FLinearColor(0.10f, 0.28f, 0.09f), FVector(Pole.X, Pole.Y, Top), FVector(30.0, 30.0, 30.0));
+		}
+		auto TopOf = [&](int32 i) { return FVector(Poles[i].X, Poles[i].Y, Top - 10.0); };
+		const int32 Strings[4][2] = { { 0, 2 }, { 1, 3 }, { 0, 3 }, { 1, 2 } };
+		for (const auto& S : Strings)
+		{
+			LanternString(B, TopOf(S[0]), TopOf(S[1]), nullptr);
+		}
+		if (Lamps)
+		{
+			// The game lights a few points, not every lantern.
+			const FRotator Turn(0.0, Yaw, 0.0);
+			Lamps->Add(Origin + Turn.RotateVector(FVector(-HX * 0.5, 0.0, Top - 80.0)));
+			Lamps->Add(Origin + Turn.RotateVector(FVector(HX * 0.4, 0.0, Top - 80.0)));
+		}
+	}
+
+	/** Where both bands play together at the wedding (in BuildWedding's frame), Gyuszi leading, Dzsoki at the cimbalom. */
+	inline TArray<FSpot> WeddingSpots()
+	{
+		return {
+			{ EPlayer::Fiddle, FVector(470.0, 40.0, 24.0), 180.0 },
+			{ EPlayer::Cimbalom, FVector(560.0, -110.0, 24.0), 180.0 },
+			{ EPlayer::Second, FVector(500.0, -230.0, 24.0), 165.0 },
+			{ EPlayer::Clarinet, FVector(520.0, 200.0, 24.0), 195.0 },
+			{ EPlayer::Bass, FVector(570.0, 120.0, 24.0), 190.0 },
+		};
+	}
+
+	/** Where the bride stands at the wedding, before the band (BuildWedding's frame), and the guests' seats: a point on a bench and the way they face. */
+	inline FVector BrideSpot() { return FVector(300.0, -40.0, 0.0); }
+	inline TArray<FVector> WeddingSeats()
+	{
+		TArray<FVector> Seats;
+		for (int32 Side = -1; Side <= 1; Side += 2)
+		{
+			for (int32 i = 0; i < 6; ++i)
+			{
+				if ((i * 3 + Side + 7) % 4 == 0) { continue; }
+				// X, Y on the bench, Z the yaw they face (towards the table).
+				Seats.Add(FVector(-410.0 + i * 95.0, Side * (WeddingHalfWidth - 130.0), Side < 0 ? -90.0 : 90.0));
+			}
+		}
+		return Seats;
+	}
 }

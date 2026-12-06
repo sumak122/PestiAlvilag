@@ -47,7 +47,9 @@ enum class ERuffian : uint8
 	// A constable who fights the player (AStreetFights::BeginConstable): his uniform in StreetDress, the truncheon in his fist.
 	Constable,
 	// A hired tough (Dzsoki's missions): dressed as given in StreetDress.
-	Hired
+	Hired,
+	// Sárközi Lajos, the bandleader behind it all (Dzsoki's wedding mission): dressed as given in StreetDress.
+	Sarkozi
 };
 
 UCLASS()

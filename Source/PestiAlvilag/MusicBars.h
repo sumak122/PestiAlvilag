@@ -61,6 +61,10 @@ public:
 
 	/** True while the player is inside one of the bars. */
 	bool IsPlayerInside() const { return Inside != INDEX_NONE; }
+	/** Which bar the player is inside (BarTavern, BarCafe), or INDEX_NONE. */
+	int32 GetInside() const { return Inside; }
+	/** Where a bar's room stands out west: its street door in the middle of the front wall, on the floor (MusicBarModel's frame, unturned). */
+	FVector GetRoomAt(int32 Bar) const { return RoomAt[Bar]; }
 
 	/** A mission has Dzsoki waiting outside his tavern (or not): he is not inside meanwhile. */
 	void SetDzsokiOut(bool bOut) { bDzsokiOut = bOut; }
