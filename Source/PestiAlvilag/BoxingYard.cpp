@@ -282,6 +282,15 @@ void ABoxingYard::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	// A mission's bout: the yard's own ring stays out of it.
+	if (bLentOut && Bout != EBout::Fighting)
+	{
+		if (StartRing->IsShown())
+		{
+			StartRing->Hide();
+		}
+		return;
+	}
 	if (Bout == EBout::Fighting)
 	{
 		TickBout(Player);
@@ -291,6 +300,13 @@ void ABoxingYard::Tick(float DeltaSeconds)
 	{
 		TickIdle(Player, PC);
 	}
+}
+
+void ABoxingYard::SetLentOut(bool bInLentOut)
+{
+	bLentOut = bInLentOut;
+	// The ring has to be stepped out of again before it starts one of the yard's own fights.
+	bRingArmed = false;
 }
 
 void ABoxingYard::TickIdle(APestiPerson* Player, APlayerController* PC)

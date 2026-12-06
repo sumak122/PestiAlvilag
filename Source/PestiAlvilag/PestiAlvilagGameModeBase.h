@@ -161,6 +161,9 @@ public:
 	/** The suit from Kertész the tailor (TailorModel::Suit): worn from then on, saved; the Tattersall's doorman lets him in. */
 	bool HasSuit() const { return bHasSuit; }
 	void SetHasSuit(bool bInHasSuit) { bHasSuit = bInHasSuit; }
+	/** Gáspár's overalls on (the car show's night, AMissionEjszaka): worn over everything while it lasts, not saved. */
+	bool InOveralls() const { return bInOveralls; }
+	void SetInOveralls(bool bOn) { bInOveralls = bOn; }
 
 	/** Dishes eaten at least once; true the first time. */
 	bool TryDish(FName DishId)
@@ -332,6 +335,7 @@ private:
 	int32 RacesWon = 0;
 	FGarageCar GarageCar;
 	bool bHasSuit = false;
+	bool bInOveralls = false;
 	TArray<FName> TriedDishes;
 	TArray<int32> FoundLighters;
 	bool bHasBaton = false;

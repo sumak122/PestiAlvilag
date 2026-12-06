@@ -541,4 +541,38 @@ namespace BoxingYardModel
 		}
 		return O;
 	}
+
+	/** The Kőbányai Medve, the bear of a Kőbánya boxing club (the car show chain): big and hairy, stripped to the waist, striped trunks, a full beard. */
+	inline PersonKit::FOutfit Medve()
+	{
+		PersonKit::FOutfit O;
+		O.Height = 191.f;
+		O.Build = 1.3f;
+		O.Belly = 6.f;
+		O.Hat = PersonKit::EHat::None;
+		O.Top = PersonKit::ETop::Shirt;
+		O.bTie = false;
+		O.Skin = FLinearColor(0.66f, 0.44f, 0.32f);
+		O.Shirt = O.Skin;
+		O.bSash = true;
+		O.Sash = FLinearColor(0.14f, 0.24f, 0.10f);
+		O.Trousers = FLinearColor(0.30f, 0.28f, 0.24f);
+		O.Beard = PersonKit::EBeard::Full;
+		O.bMoustache = true;
+		O.Hair = FLinearColor(0.12f, 0.08f, 0.05f);
+		O.bBoots = true;
+		return O;
+	}
+
+	/** One of Bandi's lads (0..2), in caps and rolled sleeves, for the row they make outside the Tattersall. */
+	inline PersonKit::FOutfit Lad(int32 Index)
+	{
+		PersonKit::FOutfit O = Watcher(Index + 11, false);
+		O.Hat = Index == 1 ? PersonKit::EHat::None : PersonKit::EHat::FlatCap;
+		O.Top = Index == 2 ? PersonKit::ETop::Waistcoat : PersonKit::ETop::Shirt;
+		O.bTie = false;
+		O.bScarf = Index == 0;
+		O.Scarf = FLinearColor(0.45f, 0.08f, 0.06f);
+		return O;
+	}
 }

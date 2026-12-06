@@ -47,6 +47,18 @@ public:
 
 	/** Mr. Weisz the salesman: in the hall while it is open, hidden otherwise. */
 	AStoryPerson* GetSalesman() const { return Salesman.Get(); }
+	/** Gáspár the mechanic at his bench at the back while the show is open. */
+	AStoryPerson* GetMechanic() const { return Mechanic.Get(); }
+	/** The night watchman at his table by the side door while the show is shut. */
+	AStoryPerson* GetWatchman() const { return Watchman.Get(); }
+	/** Puts Gáspár and the watchman back on their spots (after a mission walked them about). */
+	void ResetStaff();
+	/** Gáspár's overalls and hall pass on their hook by the bench, or taken. */
+	void SetOverallsOnHook(bool bOn);
+	/** The SSK on its turntable: hidden while a mission has it as a real car, and once it is stolen. */
+	void SetShowSsk(bool bShow);
+	/** The SSK came out through the glass doors: broken glass till the show next opens. */
+	void SmashDoors();
 
 protected:
 	virtual void BeginPlay() override;
@@ -58,6 +70,8 @@ private:
 	void PlacePeople();
 	/** Doors, people and the inside lamps for the time of day and how near the player is. */
 	void Update();
+	/** Gáspár's corner, with or without his overalls. */
+	void BuildWorkshop();
 
 	/** The five cars on show: a blocking box each with the car's looks on it (the SSK first). */
 	UPROPERTY(VisibleAnywhere, Category = "Show")
@@ -79,6 +93,21 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<AStoryPerson> Salesman;
 
+	/** Gáspár at his bench by day, the watchman at his table by night. */
+	UPROPERTY(Transient)
+	TObjectPtr<AStoryPerson> Mechanic;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AStoryPerson> Watchman;
+
+	/** Gáspár's corner (CarShowModel::BuildWorkshop), rebuilt when the overalls go. */
+	UPROPERTY(Transient)
+	TObjectPtr<AShapeSet> Workshop;
+
+	/** What is left of the glass doors after the SSK came through, while it lies there. */
+	UPROPERTY(Transient)
+	TObjectPtr<AShapeSet> Broken;
+
 	/** The doorman by the glass doors while the show is open. */
 	UPROPERTY(Transient)
 	TObjectPtr<AStoryPerson> Doorman;
@@ -93,6 +122,9 @@ private:
 	/** 1 open, 0 shut, -1 not yet known. */
 	int32 OpenState = -1;
 	float UpdateIn = 0.f;
+	/** The overalls hang on their hook; the SSK stands on its turntable. */
+	bool bOveralls = true;
+	bool bSskShown = true;
 	/** The doorway is barred (open, and the player has no suit). */
 	bool bBarred = false;
 	/** When the doorman last turned the player away (s). */
