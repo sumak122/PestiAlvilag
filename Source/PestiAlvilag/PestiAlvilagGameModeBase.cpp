@@ -88,6 +88,9 @@
 #include "GarageModel.h"
 #include "MissionHirdetes.h"
 #include "MissionKulcs.h"
+#include "MissionOverall.h"
+#include "MissionMedve.h"
+#include "MissionEjszaka.h"
 #include "Tailor.h"
 #include "TailorModel.h"
 #include "Tattersall.h"
@@ -139,7 +142,10 @@ namespace PestiStart
 	// all his night races are won; in the menu's list after act 1.
 	const FName Hirdetes(TEXT("Hirdetes"));
 	const FName Kulcs(TEXT("Kulcs"));
-	const FName* const ShowChain[] = { &Hirdetes, &Kulcs };
+	const FName Overall(TEXT("Overall"));
+	const FName Medve(TEXT("Medve"));
+	const FName Ejszaka(TEXT("Ejszaka"));
+	const FName* const ShowChain[] = { &Hirdetes, &Kulcs, &Overall, &Medve, &Ejszaka };
 	constexpr int32 ShowChainCount = static_cast<int32>(UE_ARRAY_COUNT(ShowChain));
 	// The mission the next level start jumps to (1 to 8 act 1, then the car show's), or 0 for none.
 	int32 PendingJump = 0;
@@ -479,7 +485,8 @@ void APestiAlvilagGameModeBase::SpawnShowMission()
 	for (TActorIterator<AMission> It(GetWorld()); It; ++It)
 	{
 		// One of them already waiting or under way (a passed one stays a little while).
-		if ((It->IsA<AMissionHirdetes>() || It->IsA<AMissionKulcs>()) && !IsMissionDone(It->MissionId))
+		if ((It->IsA<AMissionHirdetes>() || It->IsA<AMissionKulcs>() || It->IsA<AMissionOverall>() || It->IsA<AMissionMedve>()
+			|| It->IsA<AMissionEjszaka>()) && !IsMissionDone(It->MissionId))
 		{
 			return;
 		}
@@ -491,6 +498,18 @@ void APestiAlvilagGameModeBase::SpawnShowMission()
 	else if (!IsMissionDone(PestiStart::Kulcs))
 	{
 		GetWorld()->SpawnActor<AMissionKulcs>();
+	}
+	else if (!IsMissionDone(PestiStart::Overall))
+	{
+		GetWorld()->SpawnActor<AMissionOverall>();
+	}
+	else if (!IsMissionDone(PestiStart::Medve))
+	{
+		GetWorld()->SpawnActor<AMissionMedve>();
+	}
+	else if (!IsMissionDone(PestiStart::Ejszaka))
+	{
+		GetWorld()->SpawnActor<AMissionEjszaka>();
 	}
 }
 
@@ -1211,6 +1230,9 @@ void APestiAlvilagGameModeBase::LoadSaveOnce()
 		GarageCar.Accent = Save->GarageAccent;
 		GarageCar.bTaxi = Save->bGarageTaxi;
 		GarageCar.bPolice = Save->bGaragePolice;
+		GarageCar.Upper = Save->GarageUpper;
+		GarageCar.Extras = Save->GarageExtras;
+		GarageCar.BedLoad = Save->GarageBedLoad;
 		bHasSuit = Save->bHasSuit;
 	}
 
@@ -1392,6 +1414,9 @@ bool APestiAlvilagGameModeBase::SaveToDisk() const
 	Save->GarageAccent = GarageCar.Accent;
 	Save->bGarageTaxi = GarageCar.bTaxi;
 	Save->bGaragePolice = GarageCar.bPolice;
+	Save->GarageUpper = GarageCar.Upper;
+	Save->GarageExtras = GarageCar.Extras;
+	Save->GarageBedLoad = GarageCar.BedLoad;
 	Save->bHasSuit = bHasSuit;
 	return UGameplayStatics::SaveGameToSlot(Save, UPestiSaveGame::SlotName(), 0);
 }

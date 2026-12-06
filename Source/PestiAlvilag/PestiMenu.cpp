@@ -245,6 +245,9 @@ void FPestiMenu::MissionInfo(int32 Index, FString& NameHu, FString& NameEn, FStr
 		{ TEXT("A BUNDA"), TEXT("The fur coat"), TEXT("B\u00f6zsi n\u00e9ni, N\u00e9psz\u00ednh\u00e1z utca"), TEXT("Aunt B\u00f6zsi") },
 		{ TEXT("A HIRDET\u00c9S"), TEXT("The advert"), TEXT("Laci, Szerdahelyi utca"), TEXT("Laci the mechanic") },
 		{ TEXT("A KULCS"), TEXT("The key"), TEXT("Laci, Szerdahelyi utca"), TEXT("Laci the mechanic") },
+		{ TEXT("AZ OVERALL"), TEXT("The overalls"), TEXT("Laci, Szerdahelyi utca"), TEXT("Laci the mechanic") },
+		{ TEXT("A MEDVE"), TEXT("The bear"), TEXT("Laci, Szerdahelyi utca"), TEXT("Laci the mechanic") },
+		{ TEXT("AZ \u00c9JSZAKAI KI\u00c1LL\u00cdT\u00c1S"), TEXT("The night show"), TEXT("Laci, Szerdahelyi utca"), TEXT("Laci the mechanic") },
 	};
 	const int32 Row = FMath::Clamp(Index, 0, MissionCount - 1);
 	NameHu = List[Row][0];

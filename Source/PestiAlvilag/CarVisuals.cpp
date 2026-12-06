@@ -246,16 +246,17 @@ namespace CarVisuals
 		return FVector2D(FMath::Min(HalfLength, MaxHalfLength), FMath::Min(Widest, MaxHalfWidth));
 	}
 
-	const CarModel::FBuilder& WheelShape(CarModel::EWheel Wheel)
+	const CarModel::FBuilder& WheelShape(const CarModel::FStyle& Style)
 	{
 		static TMap<int32, CarModel::FBuilder> Shapes;
-		const int32 Key = static_cast<int32>(Wheel);
+		const bool bWhite = (Style.Extras & CarModel::ExtraWhitewall) != 0 && CarModel::Suits(Style.Body, CarModel::ExtraWhitewall);
+		const int32 Key = static_cast<int32>(Style.Wheel) * 2 + (bWhite ? 1 : 0);
 		if (const CarModel::FBuilder* Found = Shapes.Find(Key))
 		{
 			return *Found;
 		}
 		CarModel::FBuilder& Built = Shapes.Add(Key);
-		CarModel::BuildWheel(Built, Wheel);
+		CarModel::BuildWheel(Built, Style.Wheel, bWhite);
 		return Built;
 	}
 }
@@ -340,7 +341,7 @@ void UCarVisuals::Show(USceneComponent* Parent, const CarModel::FStyle& InStyle)
 	for (int32 i = 0; i < Wheels.Num(); ++i)
 	{
 		Wheels[i]->SetRelativeLocationAndRotation(CarModel::WheelHub(Style.Body, i), FRotator::ZeroRotator);
-		Fill(Wheels[i], CarVisuals::WheelShape(Style.Wheel));
+		Fill(Wheels[i], CarVisuals::WheelShape(Style));
 		Wheels[i]->SetVisibility(true);
 	}
 	bShown = true;
@@ -1145,7 +1146,7 @@ void UCarVisuals::DropWheel(int32 Index)
 	OnCar->SetVisibility(false);
 
 	// The same wheel, free, where the one on the car was: built about its hub already.
-	const CarModel::FBuilder& Shape = CarVisuals::WheelShape(Style.Wheel);
+	const CarModel::FBuilder& Shape = CarVisuals::WheelShape(Style);
 	TArray<FVector> Hull;
 	for (const CarModel::FPart& Part : Shape.Parts)
 	{

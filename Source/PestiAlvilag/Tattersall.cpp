@@ -30,6 +30,9 @@ namespace TattersallPlace
 
 	const FName HallKey(TEXT("Tattersall"));
 	const FName DoorsKey(TEXT("TattersallDoors"));
+	// The car show missions whose ends the hall shows: the overalls gone from their hook, the SSK gone from the show.
+	const FName OverallsTakenBy(TEXT("Overall"));
+	const FName SskTakenBy(TEXT("Ejszaka"));
 	// The hall's shapes are drawn from this far off (cm).
 	constexpr float DrawDistance = 30000.f;
 	// Of the hall's many lamps only every so many light up for real (the
@@ -194,6 +197,7 @@ void ATattersall::BeginPlay()
 		HallLights.Add(Light);
 	}
 
+	BuildWorkshop();
 	PlacePeople();
 	Update();
 }
@@ -238,6 +242,89 @@ void ATattersall::PutUpHall()
 	}
 }
 
+void ATattersall::BuildWorkshop()
+{
+	if (Workshop)
+	{
+		Workshop->Destroy();
+		Workshop = nullptr;
+	}
+	const FTransform Here = GetActorTransform();
+	TArray<MarketModel::FShape> Shapes;
+	TArray<BozsiHouseModel::FLamp> Lamps;
+	CarShowModel::BuildWorkshop(Shapes, Lamps, bOveralls);
+	Workshop = GetWorld()->SpawnActor<AShapeSet>(AShapeSet::StaticClass(), Here.GetLocation(), Here.Rotator());
+	if (Workshop)
+	{
+		Workshop->SetDrawDistance(TattersallPlace::DrawDistance);
+		Workshop->AddShapes(Shapes);
+		for (const BozsiHouseModel::FLamp& Lamp : Lamps)
+		{
+			Workshop->AddLamp(Lamp.At, Lamp.Radius);
+		}
+	}
+}
+
+void ATattersall::SetOverallsOnHook(bool bOn)
+{
+	if (bOn == bOveralls)
+	{
+		return;
+	}
+	bOveralls = bOn;
+	BuildWorkshop();
+}
+
+void ATattersall::SetShowSsk(bool bShow)
+{
+	bSskShown = bShow;
+	if (CarBoxes.Num() > 0 && CarBoxes[0])
+	{
+		CarBoxes[0]->SetHiddenInGame(!bShow, true);
+		CarBoxes[0]->SetCollisionEnabled(bShow ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+	}
+}
+
+void ATattersall::SmashDoors()
+{
+	if (Broken)
+	{
+		return;
+	}
+	if (Doors)
+	{
+		Doors->SetActorHiddenInGame(true);
+		Doors->SetActorEnableCollision(false);
+	}
+	const FTransform Here = GetActorTransform();
+	TArray<MarketModel::FShape> Shapes;
+	CarShowModel::BuildBrokenDoors(Shapes, static_cast<uint32>(GetWorld()->GetTimeSeconds() * 10.0) + 7u);
+	Broken = GetWorld()->SpawnActor<AShapeSet>(AShapeSet::StaticClass(), Here.GetLocation(), Here.Rotator());
+	if (Broken)
+	{
+		Broken->SetDrawDistance(TattersallPlace::DrawDistance);
+		Broken->AddShapes(Shapes);
+	}
+}
+
+void ATattersall::ResetStaff()
+{
+	const FTransform Here = GetActorTransform();
+	const double Turn = Here.Rotator().Yaw;
+	if (Mechanic)
+	{
+		Mechanic->Follow(nullptr);
+		Mechanic->SetActorLocationAndRotation(Here.TransformPosition(CarShowModel::Workshop::Gaspar) + FVector(0.0, 0.0, PersonModel::MiddleHeight),
+			FRotator(0.0, Turn + CarShowModel::Workshop::GasparYaw, 0.0));
+	}
+	if (Watchman)
+	{
+		Watchman->Follow(nullptr);
+		Watchman->SetActorLocationAndRotation(Here.TransformPosition(CarShowModel::Spots::Watchman) + FVector(0.0, 0.0, PersonModel::MiddleHeight),
+			FRotator(0.0, Turn + CarShowModel::Spots::WatchmanYaw, 0.0));
+	}
+}
+
 void ATattersall::PlacePeople()
 {
 	FActorSpawnParameters Params;
@@ -256,6 +343,8 @@ void ATattersall::PlacePeople()
 	};
 	Salesman = Place(CarShowModel::SalesmanSpot, CarShowModel::SalesmanYaw, CarShowModel::Salesman());
 	Doorman = Place(CarShowModel::DoormanSpot, CarShowModel::DoormanYaw, CarShowModel::Doorman());
+	Mechanic = Place(CarShowModel::Workshop::Gaspar, CarShowModel::Workshop::GasparYaw, CarShowModel::Gaspar());
+	Watchman = Place(CarShowModel::Spots::Watchman, CarShowModel::Spots::WatchmanYaw, CarShowModel::Watchman());
 	for (int32 i = 0; i < CarShowModel::NumVisitors; ++i)
 	{
 		const CarShowModel::FVisitorSpot& Spot = CarShowModel::VisitorSpots[i];
@@ -286,10 +375,24 @@ void ATattersall::Update()
 	if (Open != OpenState)
 	{
 		OpenState = Open;
+		// Broken in the night, the glass is put back by the time the show opens.
+		if (Open == 1 && Broken)
+		{
+			Broken->Destroy();
+			Broken = nullptr;
+		}
 		if (Doors)
 		{
-			Doors->SetActorHiddenInGame(Open == 1);
-			Doors->SetActorEnableCollision(Open == 0);
+			Doors->SetActorHiddenInGame(Open == 1 || Broken != nullptr);
+			Doors->SetActorEnableCollision(Open == 0 && Broken == nullptr);
+		}
+		if (Mechanic)
+		{
+			Mechanic->SetInWorld(Open == 1);
+		}
+		if (Watchman)
+		{
+			Watchman->SetInWorld(Open == 0);
 		}
 		if (Salesman)
 		{
@@ -311,6 +414,16 @@ void ATattersall::Update()
 	// The doorman lets nobody in in street clothes.
 	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	const APestiAlvilagGameModeBase* Game = APestiAlvilagGameModeBase::Get(this);
+
+	// What the car show missions took is gone for good.
+	if (Game && bOveralls && Game->IsMissionDone(TattersallPlace::OverallsTakenBy))
+	{
+		SetOverallsOnHook(false);
+	}
+	if (Game && bSskShown && Game->IsMissionDone(TattersallPlace::SskTakenBy))
+	{
+		SetShowSsk(false);
+	}
 	const bool bBar = Open == 1 && Game && !Game->HasSuit();
 	if (bBar != bBarred && DoorBar)
 	{

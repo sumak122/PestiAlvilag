@@ -51,6 +51,11 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** Bandi by his corner (null before the yard opens). */
+	AStoryPerson* GetBandi() const { return Bandi.Get(); }
+	/** A mission has the ring for its own bout (the car show chain): the gold ring and Bandi's lessons wait till it gives it back. */
+	void SetLentOut(bool bInLentOut);
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -108,6 +113,8 @@ private:
 	TObjectPtr<ARuffian> Rival;
 
 	bool bPeopleUp = false;
+	/** A mission has the ring (SetLentOut). */
+	bool bLentOut = false;
 	/** The player has been out of the gold ring since it last started a fight. */
 	bool bRingArmed = false;
 	EBout Bout = EBout::None;

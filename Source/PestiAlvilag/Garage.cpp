@@ -235,6 +235,9 @@ void AGarage::BringOutKeptCar()
 	Look.AccentColor = Kept.Accent;
 	Look.bTaxi = Kept.bTaxi;
 	Look.bPolice = Kept.bPolice;
+	Look.UpperColor = Kept.Upper;
+	Look.Extras = static_cast<uint8>(Kept.Extras & 0xFF);
+	Look.BedLoad = static_cast<CarModel::EBedLoad>(FMath::Clamp(Kept.BedLoad, 0, static_cast<int32>(CarModel::EBedLoad::Count) - 1));
 
 	const FTransform Here = GetActorTransform();
 	const FTransform Place(FRotator(0.0, Here.Rotator().Yaw + GarageModel::CarYaw, 0.0),
@@ -286,6 +289,9 @@ void AGarage::OnShut()
 	Kept.Accent = Look.AccentColor;
 	Kept.bTaxi = Look.bTaxi || Car->IsA<APestiTaxi>();
 	Kept.bPolice = Look.bPolice;
+	Kept.Upper = Look.UpperColor;
+	Kept.Extras = Look.Extras;
+	Kept.BedLoad = static_cast<int32>(Look.BedLoad);
 	Game->SetGarageCar(Kept);
 	// Put away behind the doors; it stands there again when they next open.
 	const bool bNew = Car != KeptCar.Get();
