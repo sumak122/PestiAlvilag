@@ -81,8 +81,13 @@ namespace PoliceModel
 		return O;
 	}
 
-	/** The shako, collar, brass and sabre, for the body piece of a constable dressed in Outfit. */
-	inline void BuildUniform(const FOutfit& O, FPiece& B)
+	/**
+	 * The shako, collar, brass and sabre of a constable dressed in Outfit:
+	 * the shako (or the helmet's badge) goes on Hd, his head piece (its
+	 * Pivot set to HeadPivot), so it turns with his head; the rest on B,
+	 * his body piece.
+	 */
+	inline void BuildUniform(const FOutfit& O, FPiece& B, FPiece& Hd)
 	{
 		const double H = O.Height / 178.0;
 		const double G = O.Build;
@@ -96,32 +101,32 @@ namespace PoliceModel
 		const bool bShako = O.Hat != EHat::Helmet;
 		if (bShako)
 		{
-			Loft(B, Shako, {
+			Loft(Hd, Shako, {
 				Flat(Crown.X, Base, 10.6, 9.6),
 				Flat(Crown.X - 0.6, Base + 9.0, 10.3, 9.3),
 				Flat(Crown.X - 1.6, Base + 17.0, 9.7, 8.7),
 			}, 16, true, true);
-			Loft(B, Leather, { Flat(Crown.X, Base - 0.3, 10.9, 9.9), Flat(Crown.X - 0.1, Base + 2.4, 10.8, 9.8) }, 16, true, true);
+			Loft(Hd, Leather, { Flat(Crown.X, Base - 0.3, 10.9, 9.9), Flat(Crown.X - 0.1, Base + 2.4, 10.8, 9.8) }, 16, true, true);
 			// The top's rim, and the short peak over the eyes.
-			Loft(B, Leather, { Flat(Crown.X - 1.6, Base + 16.2, 9.9, 8.9), Flat(Crown.X - 1.6, Base + 17.3, 9.9, 8.9) }, 16, true, true);
-			Loft(B, Leather, {
+			Loft(Hd, Leather, { Flat(Crown.X - 1.6, Base + 16.2, 9.9, 8.9), Flat(Crown.X - 1.6, Base + 17.3, 9.9, 8.9) }, 16, true, true);
+			Loft(Hd, Leather, {
 				{ FVector(Crown.X + 9.6, 0.0, Base + 0.6), FVector(0.0, 0.0, 0.35), FVector(0.0, 8.5, 0.0) },
 				{ FVector(Crown.X + 13.5, 0.0, Base - 1.6), FVector(0.0, 0.0, 0.35), FVector(0.0, 7.0, 0.0) },
 				{ FVector(Crown.X + 15.5, 0.0, Base - 2.8), FVector(0.0, 0.0, 0.35), FVector(0.0, 4.5, 0.0) },
 			}, 8, true, true);
 			// The chin strap, brass, along the band.
-			Loft(B, Brass, { Flat(Crown.X + 0.1, Base + 2.6, 10.85, 9.85), Flat(Crown.X + 0.1, Base + 3.2, 10.85, 9.85) }, 16, true, true);
+			Loft(Hd, Brass, { Flat(Crown.X + 0.1, Base + 2.6, 10.85, 9.85), Flat(Crown.X + 0.1, Base + 3.2, 10.85, 9.85) }, 16, true, true);
 			// The badge on the front, the cockade above it.
 			const double FrontX = Crown.X + 10.0;
-			Blob(B, Brass, FVector(FrontX - 0.8, 0.0, Base + 8.0), FVector(1.0, 3.4, 4.2), 10, 5);
-			Blob(B, CockadeGreen, FVector(FrontX - 1.8, 0.0, Base + 14.0), FVector(0.8, 2.2, 2.2), 10, 4);
-			Blob(B, CockadeWhite, FVector(FrontX - 1.4, 0.0, Base + 14.0), FVector(0.8, 1.5, 1.5), 10, 4);
-			Blob(B, CockadeRed, FVector(FrontX - 1.0, 0.0, Base + 14.0), FVector(0.8, 0.8, 0.8), 8, 3);
+			Blob(Hd, Brass, FVector(FrontX - 0.8, 0.0, Base + 8.0), FVector(1.0, 3.4, 4.2), 10, 5);
+			Blob(Hd, CockadeGreen, FVector(FrontX - 1.8, 0.0, Base + 14.0), FVector(0.8, 2.2, 2.2), 10, 4);
+			Blob(Hd, CockadeWhite, FVector(FrontX - 1.4, 0.0, Base + 14.0), FVector(0.8, 1.5, 1.5), 10, 4);
+			Blob(Hd, CockadeRed, FVector(FrontX - 1.0, 0.0, Base + 14.0), FVector(0.8, 0.8, 0.8), 8, 3);
 		}
 		else
 		{
 			// The police badge on the front of the leather helmet, above the goggles.
-			Blob(B, Brass, FVector(Crown.X + 8.5, 0.0, Crown.Z + 3.5), FVector(0.8, 2.2, 2.6), 10, 5);
+			Blob(Hd, Brass, FVector(Crown.X + 8.5, 0.0, Crown.Z + 3.5), FVector(0.8, 2.2, 2.6), 10, 5);
 		}
 
 		// A stand collar round the neck.

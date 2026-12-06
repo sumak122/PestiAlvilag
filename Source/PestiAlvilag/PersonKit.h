@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "FaceArt.h"
 
 /**
  * A dress-up kit for the people of 1932 Pest: one smooth, rounded body
@@ -97,6 +98,13 @@ namespace PersonKit
 		 * ground, so set a seated person down by that much.
 		 */
 		bool bSeated = false;
+		/**
+		 * The eyes, brows, lips and lines are painted on the face (FaceArt)
+		 * instead of being small shapes; the head's skin then comes as a
+		 * section of its own with UVs (FSection::bFace). Set by
+		 * PersonModel::Dress where the painted face can be shown.
+		 */
+		bool bPaintedFace = false;
 
 		FLinearColor Skin = FLinearColor(0.72f, 0.50f, 0.38f);
 		FLinearColor Hair = FLinearColor(0.10f, 0.07f, 0.05f);
@@ -122,7 +130,7 @@ namespace PersonKit
 	/** How far a seated person's feet are above the standing person's ground (cm). */
 	constexpr double SeatDrop = 44.0;
 
-	enum EPiece : int32 { LegLeft, LegRight, ArmLeft, ArmRight, Body, ShinLeft, ShinRight, SkirtLeft, SkirtRight, ForearmLeft, ForearmRight, NumPieces };
+	enum EPiece : int32 { LegLeft, LegRight, ArmLeft, ArmRight, Body, ShinLeft, ShinRight, SkirtLeft, SkirtRight, ForearmLeft, ForearmRight, Head, NumPieces };
 
 	/**
 	 * Below the hips, a long coat's or dress's skirts hang in two flaps,
@@ -132,11 +140,22 @@ namespace PersonKit
 	 */
 	constexpr float SkirtFollow = 0.5f;
 
-	/** The piece a piece hangs from: a shin from its thigh, a forearm from its upper arm, anything else from the body (NumPieces). */
+	/**
+	 * The piece a piece hangs from: a shin from its thigh, a forearm from its
+	 * upper arm, the head from the body (it turns, nods and tilts on the top
+	 * of the neck, its pivot); anything else from the person's middle (NumPieces).
+	 */
 	inline EPiece ParentOf(int32 Piece)
 	{
 		return Piece == ShinLeft ? LegLeft : Piece == ShinRight ? LegRight
-			: Piece == ForearmLeft ? ArmLeft : Piece == ForearmRight ? ArmRight : NumPieces;
+			: Piece == ForearmLeft ? ArmLeft : Piece == ForearmRight ? ArmRight
+			: Piece == Head ? Body : NumPieces;
+	}
+
+	/** Where the head turns on the top of the neck, in the body's frame: the Head piece's pivot. */
+	inline FVector HeadPivot(float Height)
+	{
+		return FVector(1.2, 0.0, 155.0 * Height / 178.0);
 	}
 
 	/** The forearm under an upper arm (ArmLeft or ArmRight). */
@@ -179,6 +198,9 @@ namespace PersonKit
 		TArray<FVector> Vertices;
 		TArray<FVector> Normals;
 		TArray<int32> Triangles;
+		/** The skin of a painted face (FOutfit::bPaintedFace): has UVs on FaceArt's picture, and is never shared with other skin. */
+		bool bFace = false;
+		TArray<FVector2D> UVs;
 	};
 
 	struct FPiece
@@ -191,7 +213,7 @@ namespace PersonKit
 		{
 			for (int32 i = 0; i < Sections.Num(); ++i)
 			{
-				if (Sections[i].Color == Color)
+				if (Sections[i].Color == Color && !Sections[i].bFace)
 				{
 					return Sections[i];
 				}
@@ -205,6 +227,8 @@ namespace PersonKit
 	struct FPerson
 	{
 		FPiece Pieces[NumPieces];
+		/** How a painted face looks (FOutfit::bPaintedFace). */
+		FaceArt::FFaceLook Face;
 	};
 
 	/** One cross-section of a lofted shape: its centre and two half-axes. */
@@ -360,7 +384,7 @@ namespace PersonKit
 	 * every feature is set on the face's surface, worked out from the lumps
 	 * the face is made of.
 	 */
-	inline void DressFace(const FOutfit& O, FPiece& B, const FVector& HeadAt, double Hr)
+	inline void DressFace(const FOutfit& O, FPiece& B, const FVector& HeadAt, double Hr, FaceArt::FFaceLook& Look)
 	{
 		const bool W = O.bWoman;
 		// Pick the face from the outfit itself, so one person always looks the same.
@@ -374,6 +398,7 @@ namespace PersonKit
 		const int32 NoseKind = W ? int32((FaceSeed >> 4) % 2u) : int32((FaceSeed >> 4) % 3u);
 		const bool bGrey = O.Hair.R > 0.3f && FMath::Abs(O.Hair.R - O.Hair.B) < 0.06f;
 		const bool bOlder = O.bAged || bGrey;
+		const bool bPainted = O.bPaintedFace;
 
 		const FLinearColor EyeWhite(0.80f, 0.78f, 0.72f);
 		const FLinearColor Pupil(0.03f, 0.03f, 0.03f);
@@ -406,10 +431,15 @@ namespace PersonKit
 		// The jaw and chin grow stubble or a beard; their colour.
 		const bool bBearded = !W && (O.Beard == EBeard::Stubble || O.Beard == EBeard::Full);
 		const FLinearColor JawColor = !bBearded ? O.Skin : O.Beard == EBeard::Full ? O.Hair : MixColor(O.Skin, O.Hair, 0.45f);
-		auto AddLump = [&Lumps, &B, &HeadAt, Hr](const FLinearColor& Color, const FVector& Center, const FVector& Radius)
+		// The lumps only shape the head (see the skin below); a stubbled or
+		// bearded jaw is drawn over it in its own colour.
+		auto AddLump = [&Lumps, &B, &HeadAt, Hr, bBearded, bPainted](const FLinearColor& Color, const FVector& Center, const FVector& Radius)
 		{
 			Lumps.Add({ Center, Radius });
-			Blob(B, Color, HeadAt + Center * Hr, Radius * Hr, 12, 6);
+			if (bBearded && !bPainted)
+			{
+				Blob(B, Color, HeadAt + Center * Hr, (Radius + FVector(0.15, 0.15, 0.15)) * Hr, 12, 6);
+			}
 		};
 		// A small rounded lump set on the face, Proud cm out from it (the chin).
 		auto AddBump = [&AddLump, &FaceFrontAt](const FLinearColor& Color, double Y, double Z, const FVector& Radius, double Proud)
@@ -438,6 +468,110 @@ namespace PersonKit
 			AddBump(JawColor, 0.0, -9.8, FVector(2.2, 2.6, 1.8), 0.3);
 			break;
 		}
+		// The skin of the whole head in one smooth piece, wrapped round the
+		// skull, jaw and chin together, so no seams or dark creases show
+		// where the lumps meet: each ring runs from the face's front to the
+		// back of the head and out to the widest lump at that height.
+		{
+			double ChinBottom = 0.0;
+			for (const FLump& L : Lumps)
+			{
+				ChinBottom = FMath::Min(ChinBottom, L.Center.Z - L.Radius.Z);
+			}
+			auto Reach = [&Lumps](double Zc, double& ReachFront, double& ReachBack, double& ReachHalf)
+			{
+				ReachFront = -1e9;
+				ReachBack = 1e9;
+				ReachHalf = 0.0;
+				for (const FLump& L : Lumps)
+				{
+					const double Dz = (Zc - L.Center.Z) / L.Radius.Z;
+					const double Rest = 1.0 - Dz * Dz;
+					if (Rest > 0.0)
+					{
+						const double Root = FMath::Sqrt(Rest);
+						ReachFront = FMath::Max(ReachFront, L.Center.X + L.Radius.X * Root);
+						ReachBack = FMath::Min(ReachBack, L.Center.X - L.Radius.X * Root);
+						ReachHalf = FMath::Max(ReachHalf, FMath::Abs(L.Center.Y) + L.Radius.Y * Root);
+					}
+				}
+			};
+			TArray<FRing> SkinRings;
+			const int32 NumRings = 14;
+			const double CrownTop = 11.5;
+			for (int32 r = 0; r <= NumRings; ++r)
+			{
+				// Spaced by angle so the crown and the chin stay round.
+				const double Turn = PI * (0.03 + 0.94 * r / NumRings);
+				const double Zc = ChinBottom + (CrownTop - ChinBottom) * 0.5 * (1.0 + FMath::Cos(Turn));
+				double ReachFront, ReachBack, ReachHalf;
+				Reach(Zc, ReachFront, ReachBack, ReachHalf);
+				if (ReachFront < ReachBack)
+				{
+					continue;
+				}
+				SkinRings.Add({ HeadAt + FVector((ReachFront + ReachBack) * 0.5, 0.0, Zc) * Hr, FVector((ReachFront - ReachBack) * 0.5 * Hr, 0.0, 0.0), FVector(0.0, ReachHalf * Hr, 0.0) });
+			}
+			if (!bPainted)
+			{
+				Loft(B, O.Skin, SkinRings, 16, true, true);
+			}
+			else
+			{
+				// Its own section, with each point's place on the painted picture.
+				FPiece HeadSkin;
+				HeadSkin.Pivot = B.Pivot;
+				Loft(HeadSkin, O.Skin, SkinRings, 16, true, true);
+				// Triangles wholly on the front take the picture; the rest (sides,
+				// back, crown and under the chin) go with the plain skin, so the
+				// paint is never smeared round the head.
+				if (HeadSkin.Sections.Num() > 0)
+				{
+					const FSection& From = HeadSkin.Sections[0];
+					FSection FaceSkin;
+					FaceSkin.Color = O.Skin;
+					FaceSkin.bFace = true;
+					FSection& PlainSkin = B.Section(O.Skin);
+					TArray<int32> FaceIndex, PlainIdx;
+					FaceIndex.Init(-1, From.Vertices.Num());
+					PlainIdx.Init(-1, From.Vertices.Num());
+					auto IsFront = [&From, &B, &HeadAt, Hr](int32 i)
+					{
+						return (From.Vertices[i].X + B.Pivot.X - HeadAt.X) / Hr >= FaceArt::FrontFrom;
+					};
+					for (int32 t = 0; t + 2 < From.Triangles.Num(); t += 3)
+					{
+						const int32 Corners[] = { From.Triangles[t], From.Triangles[t + 1], From.Triangles[t + 2] };
+						const bool bFront = IsFront(Corners[0]) && IsFront(Corners[1]) && IsFront(Corners[2]);
+						FSection& Into = bFront ? FaceSkin : PlainSkin;
+						TArray<int32>& Idx = bFront ? FaceIndex : PlainIdx;
+						for (const int32 c : Corners)
+						{
+							if (Idx[c] < 0)
+							{
+								Idx[c] = Into.Vertices.Add(From.Vertices[c]);
+								Into.Normals.Add(From.Normals[c]);
+								if (bFront)
+								{
+									Into.UVs.Add(FaceArt::UVAt((From.Vertices[c] + B.Pivot - HeadAt) / Hr));
+								}
+							}
+							Into.Triangles.Add(Idx[c]);
+						}
+					}
+					B.Sections.Add(MoveTemp(FaceSkin));
+				}
+			}
+		}
+		Look = FaceArt::FFaceLook();
+		Look.bWoman = W;
+		Look.bOlder = bOlder;
+		Look.Kind = FaceKind;
+		Look.Skin = O.Skin;
+		Look.Brow = BrowColor;
+		Look.Eye = int32((FaceSeed >> 20) % 4u);
+		Look.Stubble = O.Hair;
+		Look.StubbleAmount = W ? 0.f : O.Beard == EBeard::Full ? 0.85f : O.Beard == EBeard::Stubble ? 0.3f : 0.f;
 		auto OnFace = [&FaceFrontAt, &HeadAt, Hr](double Y, double Z, double Out)
 		{
 			return HeadAt + FVector(FaceFrontAt(Y, Z) + Out, Y, Z) * Hr;
@@ -458,10 +592,15 @@ namespace PersonKit
 			Blob(B, Shade, HeadAt + FVector(0.2, 9.15 * Side, 0.4) * Hr, FVector(1.2, 0.5, 2.0) * Hr, 6, 3);
 			Blob(B, O.Skin, HeadAt + FVector(0.6, 8.6 * Side, -2.8) * Hr, FVector(1.1, 0.9, 1.0) * Hr, 6, 3);
 
+			if (bPainted)
+			{
+				// Eyes, brows and lines are on the painted picture.
+				continue;
+			}
 			// Eyes: the white, the dark of the eye, and a lid over it.
 			const double Ey = 3.3 * Side;
-			Blob(B, EyeWhite, OnFace(Ey, 2.0, -0.45), FVector(0.8, 1.45, 0.85) * Hr, 8, 3);
-			Blob(B, Pupil, OnFace(3.1 * Side, 1.95, -0.05), FVector(0.55, 0.72, 0.72) * Hr, 6, 3);
+			Blob(B, EyeWhite, OnFace(Ey, 2.0, -0.45), FVector(0.85, 1.6, 1.0) * Hr, 8, 3);
+			Blob(B, Pupil, OnFace(3.1 * Side, 1.95, -0.05), FVector(0.55, 0.8, 0.8) * Hr, 6, 3);
 			Blob(B, O.Skin, OnFace(Ey, 2.85, -0.25), FVector(0.75, 1.7, 0.45) * Hr, 8, 3);
 			if (W)
 			{
@@ -482,19 +621,19 @@ namespace PersonKit
 		// The nose: a bridge down from between the eyes to a round tip, with
 		// a wing either side and the nostrils under it. Straight, snub or big.
 		{
-			const double NoseOut = NoseKind == 1 ? 1.8 : NoseKind == 2 ? 2.9 : 2.3;
+			const double NoseOut = NoseKind == 1 ? 1.5 : NoseKind == 2 ? 2.4 : 1.9;
 			const double TipZ = NoseKind == 1 ? -1.3 : NoseKind == 2 ? -2.2 : -1.8;
-			const double TipR = (NoseKind == 2 ? 1.45 : 1.25) * (W ? 0.85 : 1.0);
+			const double TipR = (NoseKind == 2 ? 1.2 : 1.05) * (W ? 0.85 : 1.0);
 			const FVector NoseBall = OnFace(0.0, TipZ, NoseOut - 0.6);
 			const FVector NoseTop = OnFace(0.0, 2.6, -0.3);
 			const FVector NoseMid = OnFace(0.0, 0.6 * (2.6 + TipZ), NoseOut * (NoseKind == 2 ? 0.75 : 0.45));
-			Rod(B, O.Skin, NoseTop, NoseMid, 0.95 * Hr, 8);
-			Rod(B, O.Skin, NoseMid, NoseBall, 1.0 * Hr, 8);
-			Blob(B, O.Skin, NoseMid, FVector(1.0, 0.95, 1.0) * Hr, 8, 4);
+			Rod(B, O.Skin, NoseTop, NoseMid, 0.8 * Hr, 8);
+			Rod(B, O.Skin, NoseMid, NoseBall, 0.85 * Hr, 8);
+			Blob(B, O.Skin, NoseMid, FVector(0.85, 0.8, 0.9) * Hr, 8, 4);
 			Blob(B, O.Skin, NoseBall, FVector(TipR, TipR * 1.05, TipR * 0.95) * Hr, 10, 5);
 			for (const double Side : { -1.0, 1.0 })
 			{
-				Blob(B, O.Skin, OnFace(1.2 * Side, TipZ - 0.5, 0.15), FVector(0.8, 0.75, 0.65) * TipR * Hr, 8, 3);
+				Blob(B, O.Skin, OnFace(1.0 * Side, TipZ - 0.45, 0.1), FVector(0.65, 0.6, 0.55) * TipR * Hr, 8, 3);
 				Blob(B, Shade, NoseBall + FVector(-0.4, 0.62 * Side, -0.85 * TipR) * Hr, FVector(0.45, 0.32, 0.25) * Hr, 6, 2);
 			}
 			if (O.bBandaged)
@@ -509,10 +648,13 @@ namespace PersonKit
 			Blob(B, FLinearColor(0.38f, 0.20f, 0.24f), OnFace(-3.3, 0.4, -0.3), FVector(1.1, 1.9, 1.1) * Hr, 6, 3);
 		}
 
-		// The mouth: the upper and lower lip with a dark line between.
-		Blob(B, Lip, OnFace(0.0, -5.7, -0.2), FVector(0.6, 2.2, 0.45) * Hr, 8, 3);
-		Blob(B, Lip, OnFace(0.0, -6.5, -0.25), FVector(0.7, 1.9, 0.6) * Hr, 8, 3);
-		Blob(B, Shade, OnFace(0.0, -6.08, -0.05), FVector(0.3, 2.3, 0.18) * Hr, 8, 2);
+		// The mouth: the upper and lower lip with a dark line between (painted on a painted face).
+		if (!bPainted)
+		{
+			Blob(B, Lip, OnFace(0.0, -5.7, -0.2), FVector(0.6, 2.2, 0.45) * Hr, 8, 3);
+			Blob(B, Lip, OnFace(0.0, -6.5, -0.25), FVector(0.7, 1.9, 0.6) * Hr, 8, 3);
+			Blob(B, Shade, OnFace(0.0, -6.08, -0.05), FVector(0.3, 2.3, 0.18) * Hr, 8, 2);
+		}
 
 		if (W)
 		{
@@ -605,23 +747,31 @@ namespace PersonKit
 				Flat(0.5, Z(105.0), (W ? 10.5 : 11.5) * G * G * Thick, (W ? 13.5 : 15.5) * G * G * Thick),
 				Flat(1.5, Z(121.0), 12.5 * G * Wx * Thick, (W ? 15.5 : 18.0) * G * Thick),
 				Flat(1.0, Z(134.0), 11.5 * Wx * Thick, (W ? 16.0 : 19.0) * G * Thick),
-				Flat(0.0, Z(141.0), 9.5 * Wx * Thick, (W ? 14.5 : 18.0) * G * Thick),
-				Flat(0.0, Z(145.0), 7.5 * Thick, (W ? 10.5 : 13.0) * Thick),
-				Flat(0.0, Z(147.5), 6.0 * Thick, (W ? 7.5 : 8.5) * Thick),
+				Flat(0.0, Z(141.0), 10.0 * Wx * Thick, (W ? 15.0 : 18.5) * G * Thick),
+				Flat(0.0, Z(144.5), 8.5 * Wx * Thick, (W ? 12.0 : 15.0) * G * Thick),
+				Flat(0.0, Z(147.5), 6.5 * Thick, (W ? 8.0 : 9.5) * Thick),
 			};
 			Loft(B, TorsoColor, Rings, 14, true, true);
 		}
 		// Neck and head.
-		Loft(B, O.Skin, { Flat(0.5, Z(145.0), 5.5, 5.5), Flat(1.0, Z(152.0), 5.0, 5.0), Flat(1.5, Z(156.0), 4.0, 3.8) }, 8, false, false);
+		// A neck thick enough to carry the head, so it doesn't sit on a stalk.
+		const double Nk = W ? 0.88 : 1.0;
+		Loft(B, O.Skin, { Flat(0.5, Z(145.0), 6.2 * Nk, 6.4 * Nk), Flat(1.0, Z(152.0), 5.6 * Nk, 5.6 * Nk), Flat(1.5, Z(157.0), 5.0 * Nk, 4.8 * Nk) }, 12, false, false);
 		const FVector HeadAt(1.5, 0.0, Z(165.5));
 		const double Hr = W ? 0.93 : 1.0;
-		Blob(B, O.Skin, HeadAt, FVector(10.0, 8.6, 11.5) * Hr, 12, 8);
-		DressFace(O, B, HeadAt, Hr);
-		// Hair: a cap over the top and back, longer at the back for a woman, with a bun.
-		Blob(B, O.Hair, HeadAt + FVector(-1.0, 0.0, 1.0), FVector(10.4, 9.2, 11.2) * Hr, 12, 6, W ? -0.55 : -0.2);
+		// The head, its face, hair and hat are a piece of their own on the top of the neck.
+		FPiece& Hd = Out.Pieces[Head];
+		Hd.Pivot = HeadPivot(O.Height);
+		DressFace(O, Hd, HeadAt, Hr, Out.Face);
+		// Hair: a cap over the crown, clear of the skull all round so the
+		// hairline is one clean edge above the brow, and the back and sides
+		// down to the nape (longer for a woman), set back so the face and
+		// temples stay bare. A bun on a woman.
+		Blob(Hd, O.Hair, HeadAt + FVector(-0.3, 0.0, 0.0) * Hr, FVector(10.6, 9.2, 12.0) * Hr, 16, 6, 0.42);
+		Blob(Hd, O.Hair, HeadAt + FVector(-2.6, 0.0, 0.6) * Hr, FVector(9.6, 9.3, 11.9) * Hr, 16, 8, W ? -0.7 : -0.45);
 		if (W && O.Hat != EHat::Kerchief && O.Hat != EHat::Veil)
 		{
-			Blob(B, O.Hair, HeadAt + FVector(-9.0, 0.0, -2.0), FVector(4.0, 5.0, 4.0), 8, 4);
+			Blob(Hd, O.Hair, HeadAt + FVector(-9.0, 0.0, -2.0), FVector(4.0, 5.0, 4.0), 8, 4);
 		}
 		if (O.bBandaged)
 		{
@@ -630,7 +780,7 @@ namespace PersonKit
 			const FLinearColor Gauze(0.93f, 0.92f, 0.87f);
 			// The band hugs the head and hair, a little out from both, from the brow up.
 			auto Up = [&HeadAt, Hr](double Cm) { return HeadAt.Z + Cm * Hr; };
-			Loft(B, Gauze, {
+			Loft(Hd, Gauze, {
 				Flat(0.65 * Hr, Up(5.0), 10.35 * Hr, 9.1 * Hr),
 				Flat(0.57 * Hr, Up(7.25), 9.2 * Hr, 8.1 * Hr),
 				Flat(0.5 * Hr, Up(9.5), 7.3 * Hr, 6.5 * Hr),
@@ -811,41 +961,41 @@ namespace PersonKit
 		switch (O.Hat)
 		{
 		case EHat::Bowler:
-			Blob(B, O.HatColor, Crown, FVector(10.8, 9.8, 9.5), 14, 6, 0.0);
-			Loft(B, O.HatBand, { Flat(Crown.X, Crown.Z, 10.9, 9.9), Flat(Crown.X, Crown.Z + 2.0, 10.7, 9.7) }, 14, true, true);
-			Loft(B, O.HatColor, { Flat(Crown.X + 0.5, Crown.Z - 1.0, 14.5, 13.0), Flat(Crown.X + 0.5, Crown.Z, 14.5, 13.0) }, 16, true, true);
+			Blob(Hd, O.HatColor, Crown, FVector(10.8, 9.8, 9.5), 14, 6, 0.0);
+			Loft(Hd, O.HatBand, { Flat(Crown.X, Crown.Z, 10.9, 9.9), Flat(Crown.X, Crown.Z + 2.0, 10.7, 9.7) }, 14, true, true);
+			Loft(Hd, O.HatColor, { Flat(Crown.X + 0.5, Crown.Z - 1.0, 14.5, 13.0), Flat(Crown.X + 0.5, Crown.Z, 14.5, 13.0) }, 16, true, true);
 			break;
 		case EHat::Fedora:
-			Loft(B, O.HatColor, {
+			Loft(Hd, O.HatColor, {
 				Flat(Crown.X, Crown.Z, 10.6, 9.6),
 				Flat(Crown.X, Crown.Z + 6.0, 10.0, 9.0),
 				Flat(Crown.X - 0.5, Crown.Z + 10.0, 8.5, 7.2),
 				Flat(Crown.X - 0.5, Crown.Z + 11.0, 6.5, 4.0),
 			}, 14, false, true);
-			Loft(B, O.HatBand, { Flat(Crown.X, Crown.Z + 0.6, 10.8, 9.8), Flat(Crown.X, Crown.Z + 3.2, 10.6, 9.6) }, 14, true, true);
-			Loft(B, O.HatColor, { Flat(Crown.X + 1.0, Crown.Z - 0.6, 16.5, 15.0), Flat(Crown.X + 1.0, Crown.Z + 0.4, 16.5, 15.0) }, 16, true, true);
+			Loft(Hd, O.HatBand, { Flat(Crown.X, Crown.Z + 0.6, 10.8, 9.8), Flat(Crown.X, Crown.Z + 3.2, 10.6, 9.6) }, 14, true, true);
+			Loft(Hd, O.HatColor, { Flat(Crown.X + 1.0, Crown.Z - 0.6, 16.5, 15.0), Flat(Crown.X + 1.0, Crown.Z + 0.4, 16.5, 15.0) }, 16, true, true);
 			break;
 		case EHat::FlatCap:
-			Blob(B, O.HatColor, Crown + FVector(1.5, 0.0, -1.5), FVector(12.0, 10.5, 5.5), 14, 4, 0.0);
-			Loft(B, O.HatColor, {
+			Blob(Hd, O.HatColor, Crown + FVector(1.5, 0.0, -1.5), FVector(12.0, 10.5, 5.5), 14, 4, 0.0);
+			Loft(Hd, O.HatColor, {
 				{ Crown + FVector(10.0, 0.0, -1.6), FVector(0.0, 0.0, 0.4), FVector(0.0, 7.5, 0.0) },
 				{ Crown + FVector(15.5, 0.0, -2.6), FVector(0.0, 0.0, 0.4), FVector(0.0, 6.0, 0.0) },
 			}, 8, true, true);
 			break;
 		case EHat::Boater:
-			Loft(B, O.HatColor, { Flat(Crown.X, Crown.Z, 10.5, 9.5), Flat(Crown.X, Crown.Z + 6.0, 10.5, 9.5) }, 14, false, true);
-			Loft(B, O.HatBand, { Flat(Crown.X, Crown.Z + 0.5, 10.7, 9.7), Flat(Crown.X, Crown.Z + 3.0, 10.7, 9.7) }, 14, true, true);
-			Loft(B, O.HatColor, { Flat(Crown.X, Crown.Z - 0.5, 17.5, 16.0), Flat(Crown.X, Crown.Z + 0.3, 17.5, 16.0) }, 16, true, true);
+			Loft(Hd, O.HatColor, { Flat(Crown.X, Crown.Z, 10.5, 9.5), Flat(Crown.X, Crown.Z + 6.0, 10.5, 9.5) }, 14, false, true);
+			Loft(Hd, O.HatBand, { Flat(Crown.X, Crown.Z + 0.5, 10.7, 9.7), Flat(Crown.X, Crown.Z + 3.0, 10.7, 9.7) }, 14, true, true);
+			Loft(Hd, O.HatColor, { Flat(Crown.X, Crown.Z - 0.5, 17.5, 16.0), Flat(Crown.X, Crown.Z + 0.3, 17.5, 16.0) }, 16, true, true);
 			break;
 		case EHat::Cloche:
-			Loft(B, O.HatColor, {
-				Flat(Crown.X + 0.5, Crown.Z - 6.0, 12.5, 11.0),
-				Flat(Crown.X, Crown.Z - 3.0, 11.5, 10.2),
+			Loft(Hd, O.HatColor, {
+				Flat(Crown.X + 0.5, Crown.Z - 3.8, 12.5, 11.0),
+				Flat(Crown.X, Crown.Z - 1.6, 11.5, 10.2),
 				Flat(Crown.X, Crown.Z + 3.0, 10.8, 9.6),
 				Flat(Crown.X - 0.5, Crown.Z + 7.5, 7.5, 6.5),
 				Flat(Crown.X - 0.5, Crown.Z + 9.0, 3.0, 2.5),
 			}, 14, true, true);
-			Loft(B, O.HatBand, { Flat(Crown.X, Crown.Z - 2.5, 11.7, 10.4), Flat(Crown.X, Crown.Z - 0.5, 11.5, 10.2) }, 14, true, true);
+			Loft(Hd, O.HatBand, { Flat(Crown.X, Crown.Z - 1.2, 11.7, 10.4), Flat(Crown.X, Crown.Z + 0.8, 11.4, 10.2) }, 14, true, true);
 			break;
 		case EHat::Hood:
 		{
@@ -855,14 +1005,14 @@ namespace PersonKit
 			{
 				return FRing{ HeadAt + FVector(X, 0.0, Up) * Hr, FVector(0.0, RadiusY * Hr, 0.0), FVector(0.0, 0.0, RadiusZ * Hr) };
 			};
-			Loft(B, O.HatColor, {
+			Loft(Hd, O.HatColor, {
 				Cowl(8.5, 1.0, 9.2, 11.5),
 				Cowl(2.0, 2.0, 11.0, 13.0),
 				Cowl(-6.0, 1.0, 10.8, 12.5),
 				Cowl(-12.0, -1.0, 7.5, 9.5),
 				Cowl(-14.5, -2.0, 3.0, 4.0),
 			}, 14, false, true);
-			Loft(B, O.HatColor, {
+			Loft(Hd, O.HatColor, {
 				{ HeadAt + FVector(2.0, 0.0, 11.5) * Hr, FVector(0.0, 7.0, 0.0), FVector(0.0, 0.0, 3.0) },
 				{ HeadAt + FVector(8.0, 0.0, 11.0) * Hr, FVector(0.0, 4.0, 0.0), FVector(0.0, 0.0, 2.0) },
 				{ HeadAt + FVector(12.0, 0.0, 8.0) * Hr, FVector(0.0, 0.6, 0.0), FVector(0.0, 0.0, 0.6) },
@@ -881,15 +1031,15 @@ namespace PersonKit
 			{
 				return FRing{ HeadAt + FVector(X, 0.0, Up) * Hr, FVector(0.0, RadiusY * Hr, 0.0), FVector(0.0, 0.0, RadiusZ * Hr) };
 			};
-			Loft(B, O.HatColor, {
+			Loft(Hd, O.HatColor, {
 				Wrap(6.0, 0.5, 9.6, 12.4),
 				Wrap(1.0, 1.2, 10.4, 13.0),
 				Wrap(-5.5, 1.0, 10.2, 12.4),
 				Wrap(-10.0, -0.5, 7.6, 9.4),
 				Wrap(-11.6, -1.5, 3.2, 4.2),
 			}, 14, false, true);
-			Blob(B, O.HatColor, HeadAt + FVector(5.0, 0.0, -12.4) * Hr, FVector(2.6, 3.2, 2.2), 8, 4);
-			Loft(B, O.HatColor, {
+			Blob(Hd, O.HatColor, HeadAt + FVector(5.0, 0.0, -12.4) * Hr, FVector(2.6, 3.2, 2.2), 8, 4);
+			Loft(Hd, O.HatColor, {
 				{ HeadAt + FVector(-9.5, 0.0, -6.0) * Hr, FVector(0.5, 0.0, 0.0), FVector(0.0, 7.0, 0.0) },
 				{ HeadAt + FVector(-10.0, 0.0, -17.0) * Hr, FVector(0.5, 0.0, 0.0), FVector(0.0, 0.6, 0.0) },
 			}, 4, true, true, PI * 0.25);
@@ -898,13 +1048,13 @@ namespace PersonKit
 		case EHat::WideBrim:
 		{
 			// A low soft crown, a band with a bow, and a wide brim that dips at the front.
-			Blob(B, O.HatColor, Crown + FVector(0.0, 0.0, -1.5), FVector(10.6, 9.6, 7.0), 14, 5, 0.0);
-			Loft(B, O.HatBand, { Flat(Crown.X, Crown.Z - 1.2, 10.8, 9.8), Flat(Crown.X, Crown.Z + 1.4, 10.4, 9.4) }, 14, true, true);
-			Blob(B, O.HatBand, Crown + FVector(-1.0, 9.6, 0.4), FVector(3.0, 1.6, 2.4), 8, 4);
+			Blob(Hd, O.HatColor, Crown + FVector(0.0, 0.0, -1.5), FVector(10.6, 9.6, 7.0), 14, 5, 0.0);
+			Loft(Hd, O.HatBand, { Flat(Crown.X, Crown.Z - 1.2, 10.8, 9.8), Flat(Crown.X, Crown.Z + 1.4, 10.4, 9.4) }, 14, true, true);
+			Blob(Hd, O.HatBand, Crown + FVector(-1.0, 9.6, 0.4), FVector(3.0, 1.6, 2.4), 8, 4);
 			const double Dip = FMath::DegreesToRadians(9.0);
 			const FVector BrimU(23.0 * FMath::Cos(Dip), 0.0, -23.0 * FMath::Sin(Dip));
 			const FVector BrimAt = Crown + FVector(1.0, 0.0, -1.6);
-			Loft(B, O.HatColor, {
+			Loft(Hd, O.HatColor, {
 				{ BrimAt - FVector(0.0, 0.0, 0.5), BrimU, FVector(0.0, 21.5, 0.0) },
 				{ BrimAt + FVector(0.0, 0.0, 0.4), BrimU, FVector(0.0, 21.5, 0.0) },
 			}, 18, true, true);
@@ -912,17 +1062,17 @@ namespace PersonKit
 		}
 		case EHat::PeakedCap:
 			// A stiff round cap, a band, and a short shiny peak.
-			Loft(B, O.HatColor, {
+			Loft(Hd, O.HatColor, {
 				Flat(Crown.X, Crown.Z - 1.5, 10.5, 9.5),
 				Flat(Crown.X - 0.3, Crown.Z + 3.0, 11.0, 10.0),
 				Flat(Crown.X - 0.5, Crown.Z + 5.0, 11.8, 10.6),
 			}, 14, false, true);
-			Loft(B, O.HatBand, { Flat(Crown.X, Crown.Z - 1.6, 10.7, 9.7), Flat(Crown.X, Crown.Z + 1.0, 10.8, 9.8) }, 14, true, true);
-			Loft(B, FLinearColor(0.02f, 0.02f, 0.02f), {
+			Loft(Hd, O.HatBand, { Flat(Crown.X, Crown.Z - 1.6, 10.7, 9.7), Flat(Crown.X, Crown.Z + 1.0, 10.8, 9.8) }, 14, true, true);
+			Loft(Hd, FLinearColor(0.02f, 0.02f, 0.02f), {
 				{ Crown + FVector(8.5, 0.0, -1.2), FVector(0.0, 0.0, 0.35), FVector(0.0, 8.0, 0.0) },
 				{ Crown + FVector(14.0, 0.0, -2.8), FVector(0.0, 0.0, 0.35), FVector(0.0, 6.0, 0.0) },
 			}, 8, true, true);
-			Blob(B, O.Buttons, Crown + FVector(10.2, 0.0, 1.8), FVector(0.6, 1.3, 1.3), 6, 3);
+			Blob(Hd, O.Buttons, Crown + FVector(10.2, 0.0, 1.8), FVector(0.6, 1.3, 1.3), 6, 3);
 			break;
 		case EHat::Veil:
 		{
@@ -934,7 +1084,7 @@ namespace PersonKit
 			{
 				return FRing{ HeadAt + FVector(X, 0.0, Up) * Hr, FVector(0.0, RadiusY * Hr, 0.0), FVector(0.0, 0.0, RadiusZ * Hr) };
 			};
-			Loft(B, White, {
+			Loft(Hd, White, {
 				Wrap(6.2, 0.0, 9.4, 12.6),
 				Wrap(1.0, 0.5, 10.3, 13.4),
 				Wrap(-5.5, 0.5, 10.1, 12.8),
@@ -944,7 +1094,7 @@ namespace PersonKit
 				{ FVector(4.0, 0.0, Z(150.0)), FVector(4.0, 0.0, 0.0), FVector(0.0, 9.5, 0.0) },
 				{ FVector(11.5 * G, 0.0, Z(133.0)), FVector(1.5, 0.0, 0.0), FVector(0.0, 11.5 * G, 0.0) },
 			}, 12, false, true);
-			Loft(B, O.HatColor, {
+			Loft(Hd, O.HatColor, {
 				Wrap(3.5, 2.0, 11.4, 14.6),
 				Wrap(-2.0, 2.0, 12.0, 15.0),
 				Wrap(-8.0, 1.0, 11.4, 14.0),
@@ -959,27 +1109,27 @@ namespace PersonKit
 		}
 		case EHat::ClericHat:
 			// A low round crown and a wide flat brim, all black.
-			Blob(B, O.HatColor, Crown + FVector(0.0, 0.0, -1.0), FVector(10.4, 9.4, 6.0), 14, 5, 0.0);
-			Loft(B, O.HatColor, { Flat(Crown.X + 0.5, Crown.Z - 1.4, 18.5, 17.0), Flat(Crown.X + 0.5, Crown.Z - 0.4, 18.5, 17.0) }, 18, true, true);
+			Blob(Hd, O.HatColor, Crown + FVector(0.0, 0.0, -1.0), FVector(10.4, 9.4, 6.0), 14, 5, 0.0);
+			Loft(Hd, O.HatColor, { Flat(Crown.X + 0.5, Crown.Z - 1.4, 18.5, 17.0), Flat(Crown.X + 0.5, Crown.Z - 0.4, 18.5, 17.0) }, 18, true, true);
 			break;
 		case EHat::Helmet:
 		{
 			// A motorcyclist's leather crash helmet: the padded dome with a
 			// ridge over the top, ear flaps, and the goggles pushed up on it.
 			const FVector Dome = Crown + FVector(-0.3, 0.0, -3.5);
-			Blob(B, O.HatColor, Dome, FVector(11.6, 10.6, 10.5), 14, 6, 0.0);
-			Loft(B, O.HatBand, { Flat(Dome.X, Dome.Z - 0.4, 11.8, 10.8), Flat(Dome.X, Dome.Z + 1.6, 11.7, 10.7) }, 16, true, true);
-			Blob(B, O.HatBand, Dome + FVector(0.0, 0.0, 0.2), FVector(11.9, 1.8, 10.7), 12, 6, 0.0);
+			Blob(Hd, O.HatColor, Dome, FVector(11.6, 10.6, 10.5), 14, 6, 0.0);
+			Loft(Hd, O.HatBand, { Flat(Dome.X, Dome.Z - 0.4, 11.8, 10.8), Flat(Dome.X, Dome.Z + 1.6, 11.7, 10.7) }, 16, true, true);
+			Blob(Hd, O.HatBand, Dome + FVector(0.0, 0.0, 0.2), FVector(11.9, 1.8, 10.7), 12, 6, 0.0);
 			for (const double Side : { -1.0, 1.0 })
 			{
-				Blob(B, O.HatColor, Dome + FVector(0.5, 10.2 * Side, -5.5), FVector(4.6, 1.6, 6.0), 10, 5);
+				Blob(Hd, O.HatColor, Dome + FVector(0.5, 10.2 * Side, -5.5), FVector(4.6, 1.6, 6.0), 10, 5);
 				// The goggles' two round lenses in nickel rims, on the brow above the band.
 				const FVector Lens = Dome + FVector(10.0, 3.8 * Side, 3.2);
-				Loft(B, FLinearColor(0.50f, 0.50f, 0.52f), {
+				Loft(Hd, FLinearColor(0.50f, 0.50f, 0.52f), {
 					{ Lens, FVector(0.0, 2.6, 0.0), FVector(0.0, 0.0, 2.3) },
 					{ Lens + FVector(1.6, 0.0, 0.3), FVector(0.0, 2.6, 0.0), FVector(0.0, 0.0, 2.3) },
 				}, 12, false, true);
-				Loft(B, FLinearColor(0.20f, 0.24f, 0.22f), {
+				Loft(Hd, FLinearColor(0.20f, 0.24f, 0.22f), {
 					{ Lens + FVector(1.7, 0.0, 0.3), FVector(0.0, 2.0, 0.0), FVector(0.0, 0.0, 1.8) },
 					{ Lens + FVector(1.9, 0.0, 0.3), FVector(0.0, 2.0, 0.0), FVector(0.0, 0.0, 1.8) },
 				}, 12, false, true);
@@ -1008,7 +1158,7 @@ namespace PersonKit
 		{
 			if (O.Top == ETop::Overcoat)
 			{
-				Skirt = { FStop{ Z(81.0), 15.4 * G, 18.4 * G, -0.3 }, FStop{ Z(74.0), 15.8 * G, 18.6 * G, -0.5 }, FStop{ Z(50.0), 18.4 * G, 21.2 * G, -1.5 } };
+				Skirt = { FStop{ Z(81.0), 15.4 * G, 18.4 * G, -0.3 }, FStop{ Z(74.0), 16.9 * G, 19.4 * G, -0.5 }, FStop{ Z(50.0), 18.4 * G, 21.2 * G, -1.5 } };
 				if (O.bLong)
 				{
 					// Down to the ankles, a little wider at the hem.
@@ -1018,7 +1168,7 @@ namespace PersonKit
 			}
 			else if (O.Top == ETop::Dress || W)
 			{
-				Skirt = { FStop{ Z(79.0), 15.0 * G, 17.8 * G, -0.3 }, FStop{ Z(72.0), 15.3 * G, 18.0 * G, -0.5 }, FStop{ Z(38.0), 19.0 * G, 21.6 * G, -1.0 } };
+				Skirt = { FStop{ Z(79.0), 15.0 * G, 17.8 * G, -0.3 }, FStop{ Z(72.0), 16.3 * G, 18.9 * G, -0.5 }, FStop{ Z(38.0), 19.0 * G, 21.6 * G, -1.0 } };
 				if (O.bLong)
 				{
 					Skirt.Add(FStop{ Z(12.0), 20.5 * G, 23.0 * G, -1.5 });
@@ -1083,7 +1233,8 @@ namespace PersonKit
 			// The shin, from the knee down.
 			Loft(Shin, LegColor, {
 				Flat(Knee.X, KneeZ, 6.2 * Lg, 6.0 * Lg, Hip.Y),
-				Flat(Hip.X, Z(30.0), 6.3 * Lg, 6.0 * Lg, Hip.Y),
+				Flat(Hip.X - 0.6, Z(38.0), 6.8 * Lg, 6.3 * Lg, Hip.Y),
+				Flat(Hip.X, Z(26.0), 6.0 * Lg, 5.7 * Lg, Hip.Y),
 				Flat(Hip.X - 0.5, Z(10.0), 5.6 * Lg, 5.2 * Lg, Hip.Y),
 			}, 10, true, true);
 			// The shoe (or a boot), lofted from heel to toe.
@@ -1126,7 +1277,7 @@ namespace PersonKit
 			const FVector Elbow(S.X + 1.1, S.Y + 2.7 * Side, S.Z - ElbowDrop * H);
 			F.Pivot = Elbow;
 			// A rounded shoulder, and a sleeve hanging a little out from the body, past the hips.
-			Blob(A, Sleeve, FVector(S.X, S.Y, S.Z), FVector(6.2 * Ag * G, 5.8 * Ag * G, 4.0), 10, 3, 0.0);
+			Blob(A, Sleeve, FVector(S.X, S.Y - 1.2 * Side, S.Z - 1.0), FVector(6.4 * Ag * G, 6.6 * Ag * G, 6.0), 12, 5, -0.2);
 			Loft(A, Sleeve, {
 				Flat(S.X, S.Z, 6.2 * Ag * G, 5.8 * Ag * G, S.Y),
 				Flat(S.X + 0.5, S.Z - 6.0, 5.6 * Ag * G, 5.2 * Ag * G, S.Y + 0.5 * Side),

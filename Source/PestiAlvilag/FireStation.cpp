@@ -132,7 +132,7 @@ bool AFireStation::Build()
 		Man->SetOutfit(Look);
 		PersonKit::FPiece Helmet;
 		DailyLifeModel::FireHelmet(Helmet);
-		Man->AddProp(Helmet, PersonKit::Body, DailyLifeModel::HeadMiddle(Look), FRotator::ZeroRotator);
+		Man->AddProp(Helmet, PersonKit::Head, DailyLifeModel::HeadMiddle(Look) - PersonKit::HeadPivot(Look.Height), FRotator::ZeroRotator);
 		Firemen.Add(Man);
 	}
 	bBuilt = true;

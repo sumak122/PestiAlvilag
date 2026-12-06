@@ -2195,7 +2195,7 @@ bool ADailyLife::StartWedding()
 	{
 		PersonKit::FPiece VeilShape;
 		DailyLifeModel::Veil(VeilShape, BrideOutfit.Height);
-		Bride->AddProp(VeilShape, PersonKit::Body, DailyLifeModel::HeadMiddle(BrideOutfit), FRotator::ZeroRotator);
+		Bride->AddProp(VeilShape, PersonKit::Head, DailyLifeModel::HeadMiddle(BrideOutfit) - PersonKit::HeadPivot(BrideOutfit.Height), FRotator::ZeroRotator);
 		PersonKit::FPiece BouquetShape;
 		DailyLifeModel::Bouquet(BouquetShape);
 		DailyLifeModel::FLimbs Holding;

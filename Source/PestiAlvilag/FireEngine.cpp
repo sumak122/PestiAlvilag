@@ -125,7 +125,7 @@ void AFireEngine::BeginPlay()
 		Man->SetOutfit(Look);
 		PersonKit::FPiece Helmet;
 		FireHelmet(Helmet);
-		Man->AddProp(Helmet, PersonKit::Body, HeadMiddle(Look), FRotator::ZeroRotator);
+		Man->AddProp(Helmet, PersonKit::Head, HeadMiddle(Look) - PersonKit::HeadPivot(Look.Height), FRotator::ZeroRotator);
 		Crew.Add(Man);
 	}
 
